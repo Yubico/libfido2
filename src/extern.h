@@ -281,6 +281,7 @@ uint32_t uniform_random(uint32_t);
 #define FIDO_WINHELLO_PATH	"windows://hello"
 #define FIDO_NFC_PREFIX		"nfc:"
 #define FIDO_PCSC_PREFIX	"pcsc:"
+#define FIDO_MAXMSG		32767
 
 #ifdef __cplusplus
 } /* extern "C" */
