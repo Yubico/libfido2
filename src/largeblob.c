@@ -361,14 +361,19 @@ largeblob_array_lookup(fido_blob_t *out, size_t *idx, const cbor_item_t *item,
 	cbor_item_t **v;
 	fido_blob_t *plaintext = NULL;
 	largeblob_t blob;
+	size_t n;
 	int r;
 
 	memset(&blob, 0, sizeof(blob));
 	if (idx != NULL)
 		*idx = 0;
+	if ((n = cbor_array_size(item)) == 0) {
+		fido_log_debug("%s: empty", __func__);
+		return FIDO_ERR_NOTFOUND;
+	}
 	if ((v = cbor_array_handle(item)) == NULL)
 		return FIDO_ERR_INVALID_ARGUMENT;
-	for (size_t i = 0; i < cbor_array_size(item); i++) {
+	for (size_t i = 0; i < n; i++) {
 		if (largeblob_decode(&blob, v[i]) < 0 ||
 		    (plaintext = largeblob_decrypt(&blob, key)) == NULL) {
 			fido_log_debug("%s: largeblob_decode", __func__);
