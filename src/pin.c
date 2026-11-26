@@ -44,6 +44,8 @@ pin_sha256_enc(const fido_dev_t *dev, const fido_blob_t *shared,
 		goto fail;
 	}
 
+	/* fido_blob_free() below only scrubs ph->len bytes */
+	explicit_bzero(ph->ptr + 16, ph->len - 16);
 	ph->len = 16; /* first 16 bytes */
 
 	if (aes256_cbc_enc(dev, shared, ph, *out) < 0) {
