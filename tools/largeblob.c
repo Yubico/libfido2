@@ -437,7 +437,8 @@ decode_cbor_blob(struct blob *out, const cbor_item_t *item)
 	out->len = cbor_bytestring_length(item);
 	if ((out->ptr = malloc(out->len)) == NULL)
 		return -1;
-	memcpy(out->ptr, cbor_bytestring_handle(item), out->len);
+	if (out->len != 0)
+		memcpy(out->ptr, cbor_bytestring_handle(item), out->len);
 
 	return 0;
 }
