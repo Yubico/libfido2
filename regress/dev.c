@@ -18,6 +18,16 @@
 #include "../fuzz/wiredata_fido2.h"
 #include "extern.h"
 
+#define REGRESS_WIREDATA_EMPTY_INFO		\
+	0x00, 0x22, 0x00, 0x02, 0x90, 0x00, 0x28, 0x00,	\
+	0xa5, 0x01, 0x82, 0x60, 0x68, 0x46, 0x49, 0x44,	\
+	0x4f, 0x5f, 0x32, 0x5f, 0x31, 0x02, 0x80, 0x03,	\
+	0x50, 0xf8, 0xa0, 0x11, 0xf3, 0x8c, 0x0a, 0x4d,	\
+	0x15, 0x80, 0x06, 0x17, 0x11, 0x1f, 0x9e, 0xdc,	\
+	0x7d, 0x04, 0xa0, 0x05, 0x19, 0x04, 0xb0, 0x00,	\
+	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,	\
+	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+
 /* gh#56 */
 static void
 open_iff_ok(void)
@@ -214,6 +224,45 @@ timeout_misc(void)
 	fido_dev_free(&dev);
 }
 
+/*
+ * authenticatorGetInfo with an empty version string, an empty extensions
+ * array and an empty options map: {1: ["", "FIDO_2_1"], 2: [], 3: aaguid,
+ * 4: {}, 5: 1200}. libcbor >= 0.15.0 gives the empty array and map no
+ * storage; the reply must still parse, and fido_dev_open() must not fall
+ * back to U2F.
+ */
+static void
+empty_cbor_info(void)
+{
+	const uint8_t	 info_data[] = {
+			    REGRESS_WIREDATA_EMPTY_INFO,
+			    REGRESS_WIREDATA_EMPTY_INFO
+			 };
+	uint8_t		*wiredata;
+	fido_dev_t	*dev = NULL;
+	fido_cbor_info_t *ci = NULL;
+	char		**versions;
+
+	wiredata = wiredata_setup(info_data, sizeof(info_data));
+	assert((dev = fido_dev_new()) != NULL);
+	setup_dummy_io(dev);
+	assert(fido_dev_open(dev, "dummy") == FIDO_OK);
+	assert(fido_dev_is_fido2(dev) == true);
+	assert((ci = fido_cbor_info_new()) != NULL);
+	assert(fido_dev_get_cbor_info(dev, ci) == FIDO_OK);
+	assert(fido_cbor_info_versions_len(ci) == 2);
+	versions = fido_cbor_info_versions_ptr(ci);
+	assert(strcmp(versions[0], "") == 0);
+	assert(strcmp(versions[1], "FIDO_2_1") == 0);
+	assert(fido_cbor_info_extensions_len(ci) == 0);
+	assert(fido_cbor_info_options_len(ci) == 0);
+	assert(fido_cbor_info_maxmsgsiz(ci) == 1200);
+	fido_cbor_info_free(&ci);
+	assert(fido_dev_close(dev) == FIDO_OK);
+	fido_dev_free(&dev);
+	wiredata_clear(&wiredata);
+}
+
 int
 main(void)
 {
@@ -228,6 +277,7 @@ main(void)
 	timeout_rx();
 	timeout_ok();
 	timeout_misc();
+	empty_cbor_info();
 
 	exit(0);
 }

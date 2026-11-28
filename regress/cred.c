@@ -3055,6 +3055,95 @@ empty_attstmt(void)
 	free(attobj);
 }
 
+/*
+ * Decode and serialise attestation statements holding an empty x5c, an
+ * empty sig and "" map keys. With libcbor >= 0.15.0 none of these have
+ * storage, so their handles are NULL.
+ */
+static void
+empty_attstmt_fields(void)
+{
+	/* {"alg": -7, "sig": h'', "x5c": []} */
+	const unsigned char empty_sig_x5c[] = {
+		0xa3, 0x63, 0x61, 0x6c, 0x67, 0x26, 0x63, 0x73,
+		0x69, 0x67, 0x40, 0x63, 0x78, 0x35, 0x63, 0x80,
+	};
+	/* {"x5c": [h'']} */
+	const unsigned char empty_cert[] = {
+		0xa1, 0x63, 0x78, 0x35, 0x63, 0x81, 0x40,
+	};
+	/* {"": 0, "alg": -7} */
+	const unsigned char empty_key[] = {
+		0xa2, 0x60, 0x00, 0x63, 0x61, 0x6c, 0x67, 0x26,
+	};
+	/* {"": 0, "": 1} */
+	const unsigned char empty_key_dup[] = {
+		0xa2, 0x60, 0x00, 0x60, 0x01,
+	};
+	/* {"alg": -7, "": 0} */
+	const unsigned char empty_key_unsorted[] = {
+		0xa2, 0x63, 0x61, 0x6c, 0x67, 0x26, 0x60, 0x00,
+	};
+	struct cbor_load_result cbor;
+	unsigned char *attobj = NULL;
+	size_t len, alloclen = 0;
+	cbor_item_t *map;
+	fido_cred_t *c;
+
+	c = alloc_cred();
+	assert(fido_cred_set_attstmt(c, empty_sig_x5c,
+	    sizeof(empty_sig_x5c)) == FIDO_OK);
+	assert(fido_cred_x5c_list_count(c) == 0);
+	assert(fido_cred_sig_len(c) == 0);
+	assert(fido_cred_attstmt_len(c) == sizeof(empty_sig_x5c));
+	assert(memcmp(fido_cred_attstmt_ptr(c), empty_sig_x5c,
+	    sizeof(empty_sig_x5c)) == 0);
+
+	assert(fido_cred_set_attstmt(c, empty_cert,
+	    sizeof(empty_cert)) == FIDO_OK);
+	assert(fido_cred_x5c_list_count(c) == 1);
+	assert(fido_cred_x5c_list_len(c, 0) == 0);
+	assert(fido_cred_attstmt_len(c) == sizeof(empty_cert));
+	assert(memcmp(fido_cred_attstmt_ptr(c), empty_cert,
+	    sizeof(empty_cert)) == 0);
+
+	assert(fido_cred_set_attstmt(c, empty_key,
+	    sizeof(empty_key)) == FIDO_OK);
+	assert(fido_cred_attstmt_len(c) == sizeof(empty_key));
+	assert(memcmp(fido_cred_attstmt_ptr(c), empty_key,
+	    sizeof(empty_key)) == 0);
+
+	assert(fido_cred_set_attstmt(c, empty_key_dup,
+	    sizeof(empty_key_dup)) == FIDO_ERR_INVALID_ARGUMENT);
+	assert(fido_cred_attstmt_len(c) == 0);
+	assert(fido_cred_set_attstmt(c, empty_key_unsorted,
+	    sizeof(empty_key_unsorted)) == FIDO_ERR_INVALID_ARGUMENT);
+	assert(fido_cred_attstmt_len(c) == 0);
+	free_cred(c);
+
+	/* the same statement inside a "packed" attestation object */
+	assert((map = cbor_new_definite_map(3)) != NULL);
+	push_kv(map, "fmt", cbor_build_string("packed"));
+	push_kv(map, "attStmt", cbor_load(empty_sig_x5c,
+	    sizeof(empty_sig_x5c), &cbor));
+	push_kv(map, "authData", cbor_load(authdata_tpm_es256,
+	    sizeof(authdata_tpm_es256), &cbor));
+	assert((len = cbor_serialize_alloc(map, &attobj, &alloclen)));
+	cbor_decref(&map);
+
+	c = alloc_cred();
+	assert(fido_cred_set_type(c, COSE_ES256) == FIDO_OK);
+	assert(fido_cred_set_attobj(c, attobj, len) == FIDO_OK);
+	assert(strcmp(fido_cred_fmt(c), "packed") == 0);
+	assert(fido_cred_x5c_list_count(c) == 0);
+	assert(fido_cred_sig_len(c) == 0);
+	assert(fido_cred_attstmt_len(c) == sizeof(empty_sig_x5c));
+	assert(memcmp(fido_cred_attstmt_ptr(c), empty_sig_x5c,
+	    sizeof(empty_sig_x5c)) == 0);
+	free_cred(c);
+	free(attobj);
+}
+
 int
 main(void)
 {
@@ -3090,6 +3179,7 @@ main(void)
 	valid_tpm_es256_cred(xfail);
 	attestation_object();
 	empty_attstmt();
+	empty_attstmt_fields();
 	makecred();
 	entattest();
 
