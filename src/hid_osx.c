@@ -547,12 +547,12 @@ read_pipe(int fd, unsigned char *buf, size_t len, int *retry)
 	*retry = 0;
 
 	if ((r = read(fd, buf, len)) == -1) {
-		if ((*retry = errno == EAGAIN || errno == EWOULDBLOCK) == 0)
+		if ((*retry = (errno == EAGAIN || errno == EWOULDBLOCK)) == 0)
 			fido_log_error(errno, "%s: read", __func__);
 		return (-1);
 	}
 
-	if (r < 0 || (size_t)r != len) {
+	if ((size_t)r != len) {
 		fido_log_debug("%s: %zd != %zu", __func__, r, len);
 		return (-1);
 	}
