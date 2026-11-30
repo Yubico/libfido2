@@ -526,23 +526,47 @@ fido_hid_set_sigmask(void *handle, const fido_sigset_t *sigmask)
 static void
 schedule_io_loop(struct hid_osx *ctx, int ms)
 {
+	SInt32 rc;
+
 	IOHIDDeviceScheduleWithRunLoop(ctx->ref, CFRunLoopGetCurrent(),
 	    ctx->loop_id);
 
-	if (ms == -1)
-		ms = 5000; /* wait 5 seconds by default */
-
-	CFRunLoopRunInMode(ctx->loop_id, (double)ms/1000.0, true);
+	rc = CFRunLoopRunInMode(ctx->loop_id, (double)ms/1000.0, true);
 
 	IOHIDDeviceUnscheduleFromRunLoop(ctx->ref, CFRunLoopGetCurrent(),
 	    ctx->loop_id);
+
+	fido_log_debug("%s: CFRunLoopRunInMode %d", __func__, (int)rc);
+}
+
+static int
+read_pipe(int fd, unsigned char *buf, size_t len, int *retry)
+{
+	ssize_t r;
+
+	*retry = 0;
+
+	if ((r = read(fd, buf, len)) == -1) {
+		if ((*retry = (errno == EAGAIN || errno == EWOULDBLOCK)) == 0)
+			fido_log_error(errno, "%s: read", __func__);
+		return (-1);
+	}
+
+	if ((size_t)r != len) {
+		fido_log_debug("%s: %zd != %zu", __func__, r, len);
+		return (-1);
+	}
+
+	return ((int)len);
 }
 
 int
 fido_hid_read(void *handle, unsigned char *buf, size_t len, int ms)
 {
 	struct hid_osx		*ctx = handle;
-	ssize_t			 r;
+	struct timespec		 ts;
+	int			 r, retry;
+	int			 fd = ctx->report_pipe[0];
 
 	explicit_bzero(buf, len);
 	explicit_bzero(ctx->report, sizeof(ctx->report));
@@ -552,27 +576,21 @@ fido_hid_read(void *handle, unsigned char *buf, size_t len, int ms)
 		return (-1);
 	}
 
-	/* check for pending frame  */
-	if ((r = read(ctx->report_pipe[0], buf, len)) == -1) {
-		if (errno != EAGAIN && errno != EWOULDBLOCK) {
-			fido_log_error(errno, "%s: read", __func__);
-			return (-1);
-		}
+	if (ms == -1)
+		ms = 5000; /* wait 5 seconds by default */
 
+	if ((r = read_pipe(fd, buf, len, &retry)) != -1 || retry == 0)
+		return (r);
+
+	do {
+		if (fido_time_now(&ts) != 0)
+			break;
 		schedule_io_loop(ctx, ms);
+		if ((r = read_pipe(fd, buf, len, &retry)) != -1 || retry == 0)
+			break;
+	} while (fido_time_delta(&ts, &ms) == 0 && ms > 0);
 
-		if ((r = read(ctx->report_pipe[0], buf, len)) == -1) {
-			fido_log_error(errno, "%s: read", __func__);
-			return (-1);
-		}
-	}
-
-	if (r < 0 || (size_t)r != len) {
-		fido_log_debug("%s: %zd != %zu", __func__, r, len);
-		return (-1);
-	}
-
-	return ((int)len);
+	return (r);
 }
 
 int
