@@ -54,7 +54,7 @@ write_blob(const char *path, const unsigned char *ptr, size_t len)
 	int fd, ok = -1;
 	ssize_t n;
 
-	if ((fd = open(path, O_WRONLY | O_CREAT, 0600)) < 0) {
+	if ((fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0600)) < 0) {
 		warn("open %s", path);
 		goto fail;
 	}
@@ -178,7 +178,7 @@ write_es256_pubkey(const char *path, const void *ptr, size_t len)
 		goto fail;
 	}
 
-	if ((fd = open(path, O_WRONLY | O_CREAT, 0644)) < 0) {
+	if ((fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644)) < 0) {
 		warn("open %s", path);
 		goto fail;
 	}
@@ -235,7 +235,7 @@ write_es384_pubkey(const char *path, const void *ptr, size_t len)
 		goto fail;
 	}
 
-	if ((fd = open(path, O_WRONLY | O_CREAT, 0644)) < 0) {
+	if ((fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644)) < 0) {
 		warn("open %s", path);
 		goto fail;
 	}
@@ -324,7 +324,7 @@ write_rs256_pubkey(const char *path, const void *ptr, size_t len)
 		goto fail;
 	}
 
-	if ((fd = open(path, O_WRONLY | O_CREAT, 0644)) < 0) {
+	if ((fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644)) < 0) {
 		warn("open %s", path);
 		goto fail;
 	}
@@ -405,7 +405,7 @@ write_eddsa_pubkey(const char *path, const void *ptr, size_t len)
 		goto fail;
 	}
 
-	if ((fd = open(path, O_WRONLY | O_CREAT, 0644)) < 0) {
+	if ((fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644)) < 0) {
 		warn("open %s", path);
 		goto fail;
 	}

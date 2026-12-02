@@ -73,7 +73,7 @@ open_write(const char *file)
 
 	if (file == NULL || strcmp(file, "-") == 0)
 		return (stdout);
-	if ((fd = open(file, O_WRONLY | O_CREAT, 0600)) < 0)
+	if ((fd = open(file, O_WRONLY | O_CREAT | O_TRUNC, 0600)) < 0)
 		err(1, "open %s", file);
 	if ((f = fdopen(fd, "w")) == NULL)
 		err(1, "fdopen %s", file);
@@ -596,7 +596,7 @@ write_file(const char *path, const u_char *ptr, size_t len)
 	int fd, ok = -1;
 	ssize_t n;
 
-	if ((fd = open(path, O_WRONLY | O_CREAT, 0600)) < 0) {
+	if ((fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0600)) < 0) {
 		warn("%s: open %s", __func__, path);
 		goto fail;
 	}
