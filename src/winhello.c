@@ -827,7 +827,7 @@ translate_winhello_cred(fido_cred_t *cred,
 	if (cred->ext.attr.mask & FIDO_EXT_HMAC_SECRET_MC &&
 	    unpack_cred_hmac_secret(cred, att) < 0) {
 		fido_log_debug("%s: unpack_hmac_secret", __func__);
-		return FIDO_ERR_INTERNAL;
+		goto fail;
 	}
 
 	r = FIDO_OK;
@@ -880,6 +880,7 @@ winhello_assert_free(struct winhello_assert *ctx)
 
 	free(ctx->rp_id);
 	free(ctx->appid);
+	free(ctx->opt.pbU2fAppId);
 	free(ctx->opt.CredentialList.pCredentials);
 	if (ctx->opt.pHmacSecretSaltValues != NULL)
 		free(ctx->opt.pHmacSecretSaltValues->pGlobalHmacSalt);
