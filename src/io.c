@@ -278,7 +278,7 @@ rx(fido_dev_t *d, uint8_t cmd, unsigned char *buf, size_t count, int *ms)
 		fido_log_xxd(&f, d->rx_len, "%s", __func__);
 #ifdef FIDO_FUZZ
 		f.cid = d->cid;
-		f.body.cont.seq = (uint8_t)seq;
+		f.body.cont.seq = seq;
 #endif
 
 		if (f.cid != d->cid || f.body.cont.seq != seq) {
