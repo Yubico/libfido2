@@ -454,7 +454,7 @@ get_es384_hash(fido_blob_t *dgst, const fido_blob_t *clientdata,
 }
 
 static int
-get_message(fido_blob_t *dgst, const fido_blob_t *clientdata,
+build_message(fido_blob_t *dgst, const fido_blob_t *clientdata,
     const fido_blob_t *authdata)
 {
 	if (SIZE_MAX - authdata->len < clientdata->len ||
@@ -501,7 +501,7 @@ fido_get_signed_hash(int cose_alg, fido_blob_t *dgst,
 	case COSE_MLDSA44:
 	case COSE_MLDSA65:
 	case COSE_MLDSA87:
-		ok = get_message(dgst, clientdata, &authdata);
+		ok = build_message(dgst, clientdata, &authdata);
 		break;
 	default:
 		fido_log_debug("%s: unknown cose_alg", __func__);
