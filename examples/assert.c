@@ -73,8 +73,8 @@ verify_assert(int type, const unsigned char *authdata_ptr, size_t authdata_len,
 		pk = es256_pk;
 		EC_KEY_free(ec);
 		ec = NULL;
-
 		break;
+
 	case COSE_ES384:
 		if ((ec = read_ec_pubkey(key)) == NULL)
 			errx(1, "read_ec_pubkey");
@@ -88,8 +88,8 @@ verify_assert(int type, const unsigned char *authdata_ptr, size_t authdata_len,
 		pk = es384_pk;
 		EC_KEY_free(ec);
 		ec = NULL;
-
 		break;
+
 	case COSE_RS256:
 		if ((rsa = read_rsa_pubkey(key)) == NULL)
 			errx(1, "read_rsa_pubkey");
@@ -103,8 +103,8 @@ verify_assert(int type, const unsigned char *authdata_ptr, size_t authdata_len,
 		pk = rs256_pk;
 		RSA_free(rsa);
 		rsa = NULL;
-
 		break;
+
 	case COSE_EDDSA:
 		if ((pkey = read_eddsa_pubkey(key)) == NULL)
 			errx(1, "read_eddsa_pubkey");
@@ -118,42 +118,53 @@ verify_assert(int type, const unsigned char *authdata_ptr, size_t authdata_len,
 		pk = eddsa_pk;
 		EVP_PKEY_free(pkey);
 		pkey = NULL;
-
 		break;
+
 	case COSE_MLDSA44:
+		if ((pkey = read_mldsa_pubkey(key)) == NULL)
+			errx(1, "read_mldsa_pubkey");
+
+		if ((mldsa44_pk = mldsa44_pk_new()) == NULL)
+			    errx(1, "mldsa44_pk_new");
+
+		if (mldsa44_pk_from_EVP_PKEY(mldsa44_pk, pkey) != FIDO_OK)
+			errx(1, "mldsa44_pk_from_EVP_PKEY");
+
+		pk = mldsa44_pk;
+		EVP_PKEY_free(pkey);
+		pkey = NULL;
+		break;
+
 	case COSE_MLDSA65:
+		if ((pkey = read_mldsa_pubkey(key)) == NULL)
+			errx(1, "read_mldsa_pubkey");
+
+		if ((mldsa65_pk = mldsa65_pk_new()) == NULL)
+			errx(1, "mldsa65_pk_new");
+
+		if (mldsa65_pk_from_EVP_PKEY(mldsa65_pk, pkey) != FIDO_OK)
+			errx(1, "mldsa65_pk_from_EVP_PKEY");
+
+		pk = mldsa65_pk;
+		EVP_PKEY_free(pkey);
+		pkey = NULL;
+		break;
+
 	case COSE_MLDSA87:
 		if ((pkey = read_mldsa_pubkey(key)) == NULL)
 			errx(1, "read_mldsa_pubkey");
 
-		switch (type) {
-		case COSE_MLDSA44:
-		    if ((mldsa44_pk = mldsa44_pk_new()) == NULL)
-			    errx(1, "mldsa44_pk_new");
-		    if (mldsa44_pk_from_EVP_PKEY(mldsa44_pk, pkey) != FIDO_OK)
-			    errx(1, "mldsa44_pk_from_EVP_PKEY");
-		    pk = mldsa44_pk;
-		    break;
-		case COSE_MLDSA65:
-		    if ((mldsa65_pk = mldsa65_pk_new()) == NULL)
-			    errx(1, "mldsa65_pk_new");
-		    if (mldsa65_pk_from_EVP_PKEY(mldsa65_pk, pkey) != FIDO_OK)
-			    errx(1, "mldsa65_pk_from_EVP_PKEY");
-		    pk = mldsa65_pk;
-		    break;
-		case COSE_MLDSA87:
-		    if ((mldsa87_pk = mldsa87_pk_new()) == NULL)
-			    errx(1, "mldsa87_pk_new");
-		    if (mldsa87_pk_from_EVP_PKEY(mldsa87_pk, pkey) != FIDO_OK)
-			    errx(1, "mldsa87_pk_from_EVP_PKEY");
-		    pk = mldsa87_pk;
-		    break;
-		}
+		if ((mldsa87_pk = mldsa87_pk_new()) == NULL)
+			errx(1, "mldsa87_pk_new");
 
+		if (mldsa87_pk_from_EVP_PKEY(mldsa87_pk, pkey) != FIDO_OK)
+			errx(1, "mldsa87_pk_from_EVP_PKEY");
+
+		pk = mldsa87_pk;
 		EVP_PKEY_free(pkey);
 		pkey = NULL;
-
 		break;
+
 	default:
 		errx(1, "unknown credential type %d", type);
 	}
