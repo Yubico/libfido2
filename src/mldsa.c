@@ -138,9 +138,11 @@ mldsa_pk_from_ptr(const char *name, void *dst, size_t dlen,
 
 	if (slen != dlen)
 		return FIDO_ERR_INVALID_ARGUMENT;
+
 	if ((pkey = mldsa_pk_to_EVP_PKEY(name, src, slen)) == NULL)
 		return FIDO_ERR_INVALID_ARGUMENT;
 
+	EVP_PKEY_free(pkey);
 	memcpy(dst, src, dlen);
 	return FIDO_OK;
 }
