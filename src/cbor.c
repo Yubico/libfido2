@@ -1564,6 +1564,22 @@ decode_x5c_array(const cbor_item_t *item, fido_blob_array_t *arr)
 	return (cbor_array_iter(item, arr, decode_x5c));
 }
 
+static bool attstmt_alg_supported(int alg)
+{
+	switch (alg) {
+	case COSE_ES256:
+	case COSE_ES384:
+	case COSE_RS256:
+	case COSE_EDDSA:
+	case COSE_RS1:
+	case COSE_MLDSA44:
+	case COSE_MLDSA65:
+	case COSE_MLDSA87:
+		return true;
+	}
+	return false;
+}
+
 static int
 decode_attstmt_entry(const cbor_item_t *key, const cbor_item_t *val, void *arg)
 {
@@ -1584,10 +1600,7 @@ decode_attstmt_entry(const cbor_item_t *key, const cbor_item_t *val, void *arg)
 			goto out;
 		}
 		attstmt->alg = -(int)cbor_get_int(val) - 1;
-		if (attstmt->alg != COSE_ES256 && attstmt->alg != COSE_ES384 &&
-		    attstmt->alg != COSE_RS256 && attstmt->alg != COSE_EDDSA &&
-		    attstmt->alg != COSE_RS1 && attstmt->alg != COSE_MLDSA44 &&
-		    attstmt->alg != COSE_MLDSA65 && attstmt->alg != COSE_MLDSA87) {
+		if (!attstmt_alg_supported(attstmt->alg)) {
 			fido_log_debug("%s: unsupported attstmt->alg=%d",
 			    __func__, attstmt->alg);
 			goto out;
