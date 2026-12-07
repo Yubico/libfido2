@@ -114,17 +114,17 @@ typedef struct eddsa_pk {
 
 /* COSE ML-DSA-44 */
 typedef struct mldsa44_pk {
-	unsigned char pk[1312];
+	unsigned char body[1312];
 } mldsa44_pk_t;
 
 /* COSE ML-DSA-65 */
 typedef struct mldsa65_pk {
-	unsigned char pk[1952];
+	unsigned char body[1952];
 } mldsa65_pk_t;
 
 /* COSE ML-DSA-87 */
 typedef struct mldsa87_pk {
-	unsigned char pk[2592];
+	unsigned char body[2592];
 } mldsa87_pk_t;
 
 PACKED_TYPE(fido_authdata_t,

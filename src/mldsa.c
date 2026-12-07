@@ -81,19 +81,19 @@ mldsa_pk_to_EVP_PKEY(const char *name, const void *ptr, size_t len)
 EVP_PKEY *
 mldsa44_pk_to_EVP_PKEY(const mldsa44_pk_t *k)
 {
-	return mldsa_pk_to_EVP_PKEY(LN_ML_DSA_44, k->pk, sizeof(k->pk));
+	return mldsa_pk_to_EVP_PKEY(LN_ML_DSA_44, k->body, sizeof(k->body));
 }
 
 EVP_PKEY *
 mldsa65_pk_to_EVP_PKEY(const mldsa65_pk_t *k)
 {
-	return mldsa_pk_to_EVP_PKEY(LN_ML_DSA_65, k->pk, sizeof(k->pk));
+	return mldsa_pk_to_EVP_PKEY(LN_ML_DSA_65, k->body, sizeof(k->body));
 }
 
 EVP_PKEY *
 mldsa87_pk_to_EVP_PKEY(const mldsa87_pk_t *k)
 {
-	return mldsa_pk_to_EVP_PKEY(LN_ML_DSA_87, k->pk, sizeof(k->pk));
+	return mldsa_pk_to_EVP_PKEY(LN_ML_DSA_87, k->body, sizeof(k->body));
 }
 
 static int
@@ -115,19 +115,19 @@ mldsa_pk_from_EVP_PKEY(const char *name, void *pk, size_t pksiz,
 int
 mldsa44_pk_from_EVP_PKEY(mldsa44_pk_t *pk, const EVP_PKEY *pkey)
 {
-	return mldsa_pk_from_EVP_PKEY(LN_ML_DSA_44, pk->pk, sizeof(pk->pk), pkey);
+	return mldsa_pk_from_EVP_PKEY(LN_ML_DSA_44, pk->body, sizeof(pk->body), pkey);
 }
 
 int
 mldsa65_pk_from_EVP_PKEY(mldsa65_pk_t *pk, const EVP_PKEY *pkey)
 {
-	return mldsa_pk_from_EVP_PKEY(LN_ML_DSA_65, pk->pk, sizeof(pk->pk), pkey);
+	return mldsa_pk_from_EVP_PKEY(LN_ML_DSA_65, pk->body, sizeof(pk->body), pkey);
 }
 
 int
 mldsa87_pk_from_EVP_PKEY(mldsa87_pk_t *pk, const EVP_PKEY *pkey)
 {
-	return mldsa_pk_from_EVP_PKEY(LN_ML_DSA_87, pk->pk, sizeof(pk->pk), pkey);
+	return mldsa_pk_from_EVP_PKEY(LN_ML_DSA_87, pk->body, sizeof(pk->body), pkey);
 }
 
 static int
@@ -150,19 +150,22 @@ mldsa_pk_from_ptr(const char *name, void *dst, size_t dlen,
 int
 mldsa44_pk_from_ptr(mldsa44_pk_t *pk, const void *ptr, size_t len)
 {
-	return mldsa_pk_from_ptr(LN_ML_DSA_44, pk->pk, sizeof(pk->pk), ptr, len);
+	return mldsa_pk_from_ptr(LN_ML_DSA_44, pk->body, sizeof(pk->body), ptr,
+	    len);
 }
 
 int
 mldsa65_pk_from_ptr(mldsa65_pk_t *pk, const void *ptr, size_t len)
 {
-	return mldsa_pk_from_ptr(LN_ML_DSA_65, pk->pk, sizeof(pk->pk), ptr, len);
+	return mldsa_pk_from_ptr(LN_ML_DSA_65, pk->body, sizeof(pk->body), ptr,
+	    len);
 }
 
 int
 mldsa87_pk_from_ptr(mldsa87_pk_t *pk, const void *ptr, size_t len)
 {
-	return mldsa_pk_from_ptr(LN_ML_DSA_87, pk->pk, sizeof(pk->pk), ptr, len);
+	return mldsa_pk_from_ptr(LN_ML_DSA_87, pk->body, sizeof(pk->body), ptr,
+	    len);
 }
 
 static int
@@ -321,17 +324,17 @@ fail:
 int
 mldsa44_pk_decode(const cbor_item_t *item, mldsa44_pk_t *k)
 {
-	return mldsa_pk_decode(item, k->pk, sizeof(k->pk));
+	return mldsa_pk_decode(item, k->body, sizeof(k->body));
 }
 
 int
 mldsa65_pk_decode(const cbor_item_t *item, mldsa65_pk_t *k)
 {
-	return mldsa_pk_decode(item, k->pk, sizeof(k->pk));
+	return mldsa_pk_decode(item, k->body, sizeof(k->body));
 }
 
 int
 mldsa87_pk_decode(const cbor_item_t *item, mldsa87_pk_t *k)
 {
-	return mldsa_pk_decode(item, k->pk, sizeof(k->pk));
+	return mldsa_pk_decode(item, k->body, sizeof(k->body));
 }
