@@ -11,10 +11,6 @@
 #include "fido.h"
 #include "fido/es256.h"
 
-#ifndef FIDO_MAXMSG_CRED
-#define FIDO_MAXMSG_CRED	0x7FFF
-#endif
-
 static int
 parse_makecred_reply(const cbor_item_t *key, const cbor_item_t *val, void *arg)
 {
@@ -141,12 +137,12 @@ fido_dev_make_cred_rx(fido_dev_t *dev, fido_cred_t *cred, int *ms)
 
 	fido_cred_reset_rx(cred);
 
-	if ((reply = malloc(FIDO_MAXMSG_CRED)) == NULL) {
+	if ((reply = malloc(FIDO_MAXMSG)) == NULL) {
 		r = FIDO_ERR_INTERNAL;
 		goto fail;
 	}
 
-	if ((reply_len = fido_rx(dev, CTAP_CMD_CBOR, reply, FIDO_MAXMSG_CRED,
+	if ((reply_len = fido_rx(dev, CTAP_CMD_CBOR, reply, FIDO_MAXMSG,
 	    ms)) < 0) {
 		fido_log_debug("%s: fido_rx", __func__);
 		r = FIDO_ERR_RX;
