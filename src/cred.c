@@ -402,14 +402,11 @@ fido_cred_verify(const fido_cred_t *cred)
 	int		cose_alg;
 	int		r;
 
-	dgst.len = 8192;
-	dgst.ptr = malloc(dgst.len);
-
-	if (dgst.ptr == NULL) {
+	if ((dgst.ptr = malloc(FIDO_DIGEST_BUFSIZE)) == NULL) {
 		fido_log_debug("%s: malloc", __func__);
-		r = FIDO_ERR_INTERNAL;
-		goto out;
+		return FIDO_ERR_INTERNAL;
 	}
+	dgst.len = FIDO_DIGEST_BUFSIZE;
 
 	/* do we have everything we need? */
 	if (cred->cdh.ptr == NULL || cred->authdata_cbor.ptr == NULL ||
@@ -496,14 +493,11 @@ fido_cred_verify_self(const fido_cred_t *cred)
 	int		ok = -1;
 	int		r;
 
-	dgst.len = 8192;
-	dgst.ptr = malloc(dgst.len);
-
-	if (dgst.ptr == NULL) {
+	if ((dgst.ptr = malloc(FIDO_DIGEST_BUFSIZE)) == NULL) {
 		fido_log_debug("%s: malloc", __func__);
-		r = FIDO_ERR_INTERNAL;
-		goto out;
+		return FIDO_ERR_INTERNAL;
 	}
+	dgst.len = FIDO_DIGEST_BUFSIZE;
 
 	/* do we have everything we need? */
 	if (cred->cdh.ptr == NULL || cred->authdata_cbor.ptr == NULL ||

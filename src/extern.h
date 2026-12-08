@@ -294,6 +294,7 @@ uint32_t uniform_random(uint32_t);
 #define FIDO_NFC_PREFIX		"nfc:"
 #define FIDO_PCSC_PREFIX	"pcsc:"
 #define FIDO_MAXMSG		32767
+#define FIDO_DIGEST_BUFSIZE	8192
 
 #ifdef __cplusplus
 } /* extern "C" */

@@ -523,13 +523,11 @@ fido_assert_verify(const fido_assert_t *assert, size_t idx, int cose_alg,
 	int			 ok = -1;
 	int			 r;
 
-	dgst.len = 8192;
-	dgst.ptr = malloc(dgst.len);
-
-	if (dgst.ptr == NULL) {
-		r = FIDO_ERR_INTERNAL;
-		goto out;
+	if ((dgst.ptr = malloc(FIDO_DIGEST_BUFSIZE)) == NULL) {
+		fido_log_debug("%s: malloc", __func__);
+		return FIDO_ERR_INTERNAL;
 	}
+	dgst.len = FIDO_DIGEST_BUFSIZE;
 
 	if (idx >= assert->stmt_len || pk == NULL) {
 		r = FIDO_ERR_INVALID_ARGUMENT;
