@@ -544,7 +544,7 @@ write_mldsa65_pubkey(const char *path, const void *ptr, size_t len)
 		goto fail;
 	}
 
-	if ((fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0665)) < 0) {
+	if ((fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0664)) < 0) {
 		warn("open %s", path);
 		goto fail;
 	}
@@ -601,7 +601,7 @@ write_mldsa87_pubkey(const char *path, const void *ptr, size_t len)
 		goto fail;
 	}
 
-	if ((fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0665)) < 0) {
+	if ((fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0664)) < 0) {
 		warn("open %s", path);
 		goto fail;
 	}
