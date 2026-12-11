@@ -82,7 +82,7 @@ fido_get_random(void *buf, size_t len)
 	int	ok = -1;
 	ssize_t	r;
 
-	if ((fd = open(FIDO_RANDOM_DEV, O_RDONLY)) < 0)
+	if ((fd = open(FIDO_RANDOM_DEV, O_RDONLY | O_CLOEXEC)) < 0)
 		goto fail;
 	if ((r = read(fd, buf, len)) < 0 || (size_t)r != len)
 		goto fail;
