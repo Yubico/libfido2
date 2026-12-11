@@ -363,6 +363,24 @@ set_nonblock(int fd)
 }
 
 static int
+set_cloexec(int fd)
+{
+	int flags;
+
+	if ((flags = fcntl(fd, F_GETFD)) == -1) {
+		fido_log_error(errno, "%s: fcntl F_GETFD", __func__);
+		return (-1);
+	}
+
+	if (fcntl(fd, F_SETFD, flags | FD_CLOEXEC) == -1) {
+		fido_log_error(errno, "%s: fcntl F_SETFD", __func__);
+		return (-1);
+	}
+
+	return (0);
+}
+
+static int
 disable_sigpipe(int fd)
 {
 	int disabled = 1;
@@ -417,6 +435,12 @@ fido_hid_open(const char *path)
 	if (set_nonblock(ctx->report_pipe[0]) < 0 ||
 	    set_nonblock(ctx->report_pipe[1]) < 0) {
 		fido_log_debug("%s: set_nonblock", __func__);
+		goto fail;
+	}
+
+	if (set_cloexec(ctx->report_pipe[0]) < 0 ||
+	    set_cloexec(ctx->report_pipe[1]) < 0) {
+		fido_log_debug("%s: set_cloexec", __func__);
 		goto fail;
 	}
 
