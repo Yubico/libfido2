@@ -478,6 +478,7 @@ fido_cbor_info_reset(fido_cbor_info_t *ci)
 	fido_blob_reset(&ci->pinpolicyurl);
 	fido_blob_reset(&ci->encstate);
 	fido_blob_reset(&ci->state);
+	memset(ci, 0, sizeof(*ci));
 	ci->rk_remaining = -1;
 	ci->uv_since_pin = -1;
 	ci->pinpolicy = -1;

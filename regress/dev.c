@@ -28,6 +28,19 @@
 	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,	\
 	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
 
+/*
+ * authenticatorGetInfo with nothing but a version list: {1: ["FIDO_2_1"]}.
+ */
+#define REGRESS_WIREDATA_MINIMAL_INFO		\
+	0x00, 0x22, 0x00, 0x02, 0x90, 0x00, 0x0d, 0x00,	\
+	0xa1, 0x01, 0x81, 0x68, 0x46, 0x49, 0x44, 0x4f,	\
+	0x5f, 0x32, 0x5f, 0x31, 0x00, 0x00, 0x00, 0x00,	\
+	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,	\
+	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,	\
+	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,	\
+	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,	\
+	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+
 /* gh#56 */
 static void
 open_iff_ok(void)
@@ -263,6 +276,52 @@ empty_cbor_info(void)
 	wiredata_clear(&wiredata);
 }
 
+/*
+ * A fido_cbor_info_t may be reused across queries; fido_cbor_info_reset()
+ * must clear every field, not only the ones the next reply happens to set.
+ * The second reply here carries just a version list, so the aaguid and
+ * maxMsgSize read back from the first one must not survive it.
+ */
+static void
+reused_cbor_info(void)
+{
+	const uint8_t	 info_data[] = {
+			    REGRESS_WIREDATA_EMPTY_INFO,
+			    REGRESS_WIREDATA_EMPTY_INFO,
+			    REGRESS_WIREDATA_MINIMAL_INFO
+			 };
+	const unsigned char *aaguid;
+	uint8_t		*wiredata;
+	fido_dev_t	*dev = NULL;
+	fido_cbor_info_t *ci = NULL;
+	size_t		 i;
+
+	wiredata = wiredata_setup(info_data, sizeof(info_data));
+	assert((dev = fido_dev_new()) != NULL);
+	setup_dummy_io(dev);
+	assert(fido_dev_open(dev, "dummy") == FIDO_OK);
+	assert((ci = fido_cbor_info_new()) != NULL);
+
+	assert(fido_dev_get_cbor_info(dev, ci) == FIDO_OK);
+	assert(fido_cbor_info_maxmsgsiz(ci) == 1200);
+	assert(fido_cbor_info_aaguid_len(ci) == 16);
+	aaguid = fido_cbor_info_aaguid_ptr(ci);
+	assert(aaguid[0] == 0xf8);
+
+	assert(fido_dev_get_cbor_info(dev, ci) == FIDO_OK);
+	assert(fido_cbor_info_versions_len(ci) == 1);
+	assert(fido_cbor_info_maxmsgsiz(ci) == 0);
+	assert(fido_cbor_info_aaguid_len(ci) == 16);
+	aaguid = fido_cbor_info_aaguid_ptr(ci);
+	for (i = 0; i < 16; i++)
+		assert(aaguid[i] == 0);
+
+	fido_cbor_info_free(&ci);
+	assert(fido_dev_close(dev) == FIDO_OK);
+	fido_dev_free(&dev);
+	wiredata_clear(&wiredata);
+}
+
 int
 main(void)
 {
@@ -278,6 +337,7 @@ main(void)
 	timeout_ok();
 	timeout_misc();
 	empty_cbor_info();
+	reused_cbor_info();
 
 	exit(0);
 }
