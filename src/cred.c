@@ -855,6 +855,9 @@ fail:
 	if (item != NULL)
 		cbor_decref(&item);
 
+	if (r != FIDO_OK)
+		fido_cred_clean_attobj(cred);
+
 	return (r);
 }
 

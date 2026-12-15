@@ -1096,5 +1096,8 @@ fido_winhello_make_cred(fido_dev_t *dev, fido_cred_t *cred, const char *pin,
 fail:
 	winhello_cred_free(ctx);
 
+	if (r != FIDO_OK)
+		fido_cred_reset_rx(cred);
+
 	return r;
 }
