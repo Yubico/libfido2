@@ -82,6 +82,7 @@ fido_hid_unix_wait(int fd, int ms, const fido_sigset_t *sigmask)
 		}
 	}
 
+	/* Callers using fido_dev_set_sigmask() may interrupt the wait. */
 	do {
 		if (ms > -1) {
 			// Calculate the remaining timeout
@@ -100,7 +101,7 @@ fido_hid_unix_wait(int fd, int ms, const fido_sigset_t *sigmask)
 			}
 		}
 		r = ppoll(&pfd, 1, ms > -1 ? &ts : NULL, sigmask);
-	} while (r == -1 && errno == EINTR);
+	} while (r == -1 && errno == EINTR && sigmask == NULL);
 
 	if (r < 1) {
 		if (r == -1)
