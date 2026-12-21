@@ -168,6 +168,7 @@
 		fido_credman_del_dev_rk;
 		fido_credman_get_dev_metadata;
 		fido_credman_get_dev_rk;
+		fido_credman_get_dev_rk_by_hash;
 		fido_credman_get_dev_rp;
 		fido_credman_metadata_free;
 		fido_credman_metadata_new;

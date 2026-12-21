@@ -441,20 +441,14 @@ out:
 }
 
 static int
-credman_get_rk_wait(fido_dev_t *dev, const char *rp_id, fido_credman_rk_t *rk,
-    const char *pin, int *ms)
+credman_get_rk_wait(fido_dev_t *dev, const char *rp_id, uint8_t *dgst,
+    fido_credman_rk_t *rk, const char *pin, int *ms)
 {
 	fido_blob_t	rp_dgst;
-	uint8_t		dgst[SHA256_DIGEST_LENGTH];
 	int		r;
 
-	if (SHA256((const unsigned char *)rp_id, strlen(rp_id), dgst) != dgst) {
-		fido_log_debug("%s: sha256", __func__);
-		return (FIDO_ERR_INTERNAL);
-	}
-
 	rp_dgst.ptr = dgst;
-	rp_dgst.len = sizeof(dgst);
+	rp_dgst.len = SHA256_DIGEST_LENGTH;
 
 	if ((r = credman_tx(dev, CMD_RK_BEGIN, &rp_dgst, pin, rp_id,
 	    FIDO_OPT_TRUE, ms)) != FIDO_OK ||
@@ -476,9 +470,32 @@ int
 fido_credman_get_dev_rk(fido_dev_t *dev, const char *rp_id,
     fido_credman_rk_t *rk, const char *pin)
 {
-	int ms = dev->timeout_ms;
+	uint8_t	dgst[SHA256_DIGEST_LENGTH];
+	int	ms = dev->timeout_ms;
 
-	return (credman_get_rk_wait(dev, rp_id, rk, pin, &ms));
+	if (rp_id == NULL)
+		return (FIDO_ERR_INVALID_ARGUMENT);
+	if (SHA256((const unsigned char *)rp_id, strlen(rp_id), dgst) != dgst) {
+		fido_log_debug("%s: sha256", __func__);
+		return (FIDO_ERR_INTERNAL);
+	}
+
+	return (credman_get_rk_wait(dev, rp_id, dgst, rk, pin, &ms));
+}
+
+int
+fido_credman_get_dev_rk_by_hash(fido_dev_t *dev, const unsigned char *rp_id_hash,
+    size_t rp_id_hash_len, fido_credman_rk_t *rk, const char *pin)
+{
+	uint8_t	dgst[SHA256_DIGEST_LENGTH];
+	int	ms = dev->timeout_ms;
+
+	if (rp_id_hash == NULL || rp_id_hash_len != sizeof(dgst))
+		return (FIDO_ERR_INVALID_ARGUMENT);
+	memcpy(dgst, rp_id_hash, sizeof(dgst));
+
+	/* The reported RP ID may be truncated. Do not scope the token to it. */
+	return (credman_get_rk_wait(dev, NULL, dgst, rk, pin, &ms));
 }
 
 static int
