@@ -7,6 +7,10 @@
 
 #include <openssl/evp.h>
 
+#if !defined(HAVE_OPENSSL_MLDSA)
+#include <errno.h>
+#endif
+
 #include "fido.h"
 #include "fido/mldsa.h"
 
@@ -64,6 +68,7 @@ mldsa87_pk_free(mldsa87_pk_t **pkp)
 	*pkp = NULL;
 }
 
+#if defined(HAVE_OPENSSL_MLDSA)
 static EVP_PKEY *
 mldsa_pk_to_EVP_PKEY(const char *name, const void *ptr, size_t len)
 {
@@ -76,25 +81,45 @@ mldsa_pk_to_EVP_PKEY(const char *name, const void *ptr, size_t len)
 	}
 	return pkey;
 }
+#endif
 
 EVP_PKEY *
 mldsa44_pk_to_EVP_PKEY(const mldsa44_pk_t *k)
 {
+#if defined(HAVE_OPENSSL_MLDSA)
 	return mldsa_pk_to_EVP_PKEY(LN_ML_DSA_44, k->body, sizeof(k->body));
+#else
+	(void)k;
+	fido_log_error(ENOSYS, "%s: mldsa support not available", __func__);
+	return NULL;
+#endif
 }
 
 EVP_PKEY *
 mldsa65_pk_to_EVP_PKEY(const mldsa65_pk_t *k)
 {
+#if defined(HAVE_OPENSSL_MLDSA)
 	return mldsa_pk_to_EVP_PKEY(LN_ML_DSA_65, k->body, sizeof(k->body));
+#else
+	(void)k;
+	fido_log_error(ENOSYS, "%s: mldsa support not available", __func__);
+	return NULL;
+#endif
 }
 
 EVP_PKEY *
 mldsa87_pk_to_EVP_PKEY(const mldsa87_pk_t *k)
 {
+#if defined(HAVE_OPENSSL_MLDSA)
 	return mldsa_pk_to_EVP_PKEY(LN_ML_DSA_87, k->body, sizeof(k->body));
+#else
+	(void)k;
+	fido_log_error(ENOSYS, "%s: mldsa support not available", __func__);
+	return NULL;
+#endif
 }
 
+#if defined(HAVE_OPENSSL_MLDSA)
 static int
 mldsa_pk_from_EVP_PKEY(const char *name, void *pk, size_t pksiz,
     const EVP_PKEY *pkey)
@@ -110,25 +135,45 @@ mldsa_pk_from_EVP_PKEY(const char *name, void *pk, size_t pksiz,
 
 	return FIDO_OK;
 }
+#endif
 
 int
 mldsa44_pk_from_EVP_PKEY(mldsa44_pk_t *pk, const EVP_PKEY *pkey)
 {
+#if defined(HAVE_OPENSSL_MLDSA)
 	return mldsa_pk_from_EVP_PKEY(LN_ML_DSA_44, pk->body, sizeof(pk->body), pkey);
+#else
+	(void)pk, (void)pkey;
+	fido_log_error(ENOSYS, "%s: mldsa support not available", __func__);
+	return FIDO_ERR_INTERNAL;
+#endif
 }
 
 int
 mldsa65_pk_from_EVP_PKEY(mldsa65_pk_t *pk, const EVP_PKEY *pkey)
 {
+#if defined(HAVE_OPENSSL_MLDSA)
 	return mldsa_pk_from_EVP_PKEY(LN_ML_DSA_65, pk->body, sizeof(pk->body), pkey);
+#else
+	(void)pk, (void)pkey;
+	fido_log_error(ENOSYS, "%s: mldsa support not available", __func__);
+	return FIDO_ERR_INTERNAL;
+#endif
 }
 
 int
 mldsa87_pk_from_EVP_PKEY(mldsa87_pk_t *pk, const EVP_PKEY *pkey)
 {
+#if defined(HAVE_OPENSSL_MLDSA)
 	return mldsa_pk_from_EVP_PKEY(LN_ML_DSA_87, pk->body, sizeof(pk->body), pkey);
+#else
+	(void)pk, (void)pkey;
+	fido_log_error(ENOSYS, "%s: mldsa support not available", __func__);
+	return FIDO_ERR_INTERNAL;
+#endif
 }
 
+#if defined(HAVE_OPENSSL_MLDSA)
 static int
 mldsa_pk_from_ptr(const char *name, void *dst, size_t dlen,
     const void *src, size_t slen)
@@ -145,28 +190,48 @@ mldsa_pk_from_ptr(const char *name, void *dst, size_t dlen,
 	memcpy(dst, src, dlen);
 	return FIDO_OK;
 }
+#endif
 
 int
 mldsa44_pk_from_ptr(mldsa44_pk_t *pk, const void *ptr, size_t len)
 {
+#if defined(HAVE_OPENSSL_MLDSA)
 	return mldsa_pk_from_ptr(LN_ML_DSA_44, pk->body, sizeof(pk->body), ptr,
 	    len);
+#else
+	(void)pk, (void)ptr, (void)len;
+	fido_log_error(ENOSYS, "%s: mldsa support not available", __func__);
+	return FIDO_ERR_INTERNAL;
+#endif
 }
 
 int
 mldsa65_pk_from_ptr(mldsa65_pk_t *pk, const void *ptr, size_t len)
 {
+#if defined(HAVE_OPENSSL_MLDSA)
 	return mldsa_pk_from_ptr(LN_ML_DSA_65, pk->body, sizeof(pk->body), ptr,
 	    len);
+#else
+	(void)pk, (void)ptr, (void)len;
+	fido_log_error(ENOSYS, "%s: mldsa support not available", __func__);
+	return FIDO_ERR_INTERNAL;
+#endif
 }
 
 int
 mldsa87_pk_from_ptr(mldsa87_pk_t *pk, const void *ptr, size_t len)
 {
+#if defined(HAVE_OPENSSL_MLDSA)
 	return mldsa_pk_from_ptr(LN_ML_DSA_87, pk->body, sizeof(pk->body), ptr,
 	    len);
+#else
+	(void)pk, (void)ptr, (void)len;
+	fido_log_error(ENOSYS, "%s: mldsa support not available", __func__);
+	return FIDO_ERR_INTERNAL;
+#endif
 }
 
+#if defined(HAVE_OPENSSL_MLDSA)
 static int
 mldsa_verify_sig(const char *name, const fido_blob_t *msg,
     EVP_PKEY *pkey, const fido_blob_t *sig)
@@ -196,26 +261,45 @@ fail:
 	EVP_PKEY_CTX_free(ctx);
 	return ok;
 }
+#endif
 
 int
 mldsa44_verify_sig(const fido_blob_t *msg, EVP_PKEY *pkey,
     const fido_blob_t *sig)
 {
+#if defined(HAVE_OPENSSL_MLDSA)
 	return mldsa_verify_sig(LN_ML_DSA_44, msg, pkey, sig);
+#else
+	(void)msg, (void)pkey, (void)sig;
+	fido_log_error(ENOSYS, "%s: mldsa support not available", __func__);
+	return FIDO_ERR_INTERNAL;
+#endif
 }
 
 int
 mldsa65_verify_sig(const fido_blob_t *msg, EVP_PKEY *pkey,
     const fido_blob_t *sig)
 {
+#if defined(HAVE_OPENSSL_MLDSA)
 	return mldsa_verify_sig(LN_ML_DSA_65, msg, pkey, sig);
+#else
+	(void)msg, (void)pkey, (void)sig;
+	fido_log_error(ENOSYS, "%s: mldsa support not available", __func__);
+	return FIDO_ERR_INTERNAL;
+#endif
 }
 
 int
 mldsa87_verify_sig(const fido_blob_t *msg, EVP_PKEY *pkey,
     const fido_blob_t *sig)
 {
+#if defined(HAVE_OPENSSL_MLDSA)
 	return mldsa_verify_sig(LN_ML_DSA_87, msg, pkey, sig);
+#else
+	(void)msg, (void)pkey, (void)sig;
+	fido_log_error(ENOSYS, "%s: mldsa support not available", __func__);
+	return FIDO_ERR_INTERNAL;
+#endif
 }
 
 
