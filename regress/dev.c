@@ -322,6 +322,34 @@ reused_cbor_info(void)
 	wiredata_clear(&wiredata);
 }
 
+/*
+ * fido_dev_get_puat() negotiates a token with the permission bitmask and
+ * relying party id given by the caller. The legacy getPinToken subcommand
+ * carries neither, so an authenticator without CTAP 2.1 UV token
+ * permissions must be refused instead of yielding an out-of-scope token.
+ */
+static void
+puat_needs_permissions(void)
+{
+	const uint8_t	 info_data[] = { REGRESS_WIREDATA_MINIMAL_INFO };
+	uint8_t		*wiredata;
+	fido_dev_t	*dev = NULL;
+
+	wiredata = wiredata_setup(info_data, sizeof(info_data));
+	assert((dev = fido_dev_new()) != NULL);
+	setup_dummy_io(dev);
+	assert(fido_dev_open(dev, "dummy") == FIDO_OK);
+	assert(fido_dev_is_fido2(dev) == true);
+	assert(fido_dev_supports_permissions(dev) == false);
+	assert(fido_dev_get_puat(dev, FIDO_PUAT_GETASSERT, "localhost",
+	    "1234") == FIDO_ERR_UNSUPPORTED_OPTION);
+	assert(fido_dev_puat_ptr(dev) == NULL);
+	assert(fido_dev_puat_len(dev) == 0);
+	assert(fido_dev_close(dev) == FIDO_OK);
+	fido_dev_free(&dev);
+	wiredata_clear(&wiredata);
+}
+
 int
 main(void)
 {
@@ -338,6 +366,7 @@ main(void)
 	timeout_misc();
 	empty_cbor_info();
 	reused_cbor_info();
+	puat_needs_permissions();
 
 	exit(0);
 }
