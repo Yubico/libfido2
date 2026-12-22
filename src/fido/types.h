@@ -344,6 +344,7 @@ typedef struct fido_dev {
 	uint64_t	      maxmsgsize; /* max message size */
 	int		      timeout_ms; /* read timeout in ms */
 	fido_blob_t	      puat;       /* client-controlled PUAT */
+	int		      rx_err;     /* CTAPHID_ERROR code, if any */
 } fido_dev_t;
 
 #else

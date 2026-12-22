@@ -215,6 +215,14 @@ rx_preamble(fido_dev_t *d, uint8_t cmd, struct frame *fp, int *ms)
 	fp->body.init.cmd = (CTAP_FRAME_INIT | cmd);
 #endif
 
+	if (fp->cid == d->cid &&
+	    fp->body.init.cmd == (CTAP_FRAME_INIT | CTAP_CMD_ERROR) &&
+	    ((fp->body.init.bcnth << 8) | fp->body.init.bcntl) >= 1) {
+		d->rx_err = fp->body.init.data[0];
+		fido_log_debug("%s: CTAPHID_ERROR 0x%02x", __func__, d->rx_err);
+		return (-1);
+	}
+
 	if (fp->cid != d->cid || fp->body.init.cmd != (CTAP_FRAME_INIT | cmd)) {
 		fido_log_debug("%s: cid (0x%x, 0x%x), cmd (0x%02x, 0x%02x)",
 		    __func__, fp->cid, d->cid, fp->body.init.cmd, cmd);
@@ -317,6 +325,8 @@ fido_rx(fido_dev_t *d, uint8_t cmd, void *buf, size_t count, int *ms)
 	fido_log_debug("%s: dev=%p, cmd=0x%02x, ms=%d", __func__, (void *)d,
 	    cmd, *ms);
 
+	d->rx_err = 0;
+
 	if (d->transport.rx != NULL)
 		return (transport_rx(d, cmd, buf, count, ms));
 	if (d->io_handle == NULL || d->io.read == NULL || count > UINT16_MAX) {
@@ -344,7 +354,14 @@ fido_rx_cbor_status(fido_dev_t *d, int *ms)
 	if ((msglen = fido_rx(d, CTAP_CMD_CBOR, msg, FIDO_MAXMSG, ms)) < 0 ||
 	    (size_t)msglen < 1) {
 		fido_log_debug("%s: fido_rx", __func__);
-		r = FIDO_ERR_RX;
+		/*
+		 * A CTAPHID_ERROR frame on our channel ends the request: report
+		 * its code (FIDO_ERR_CHANNEL_BUSY, ...), so that callers which
+		 * ignore FIDO_ERR_RX (e.g. fido_dev_get_touch_status, polling
+		 * with a timeout) don't keep waiting for a reply that won't
+		 * come.
+		 */
+		r = d->rx_err != 0 ? d->rx_err : FIDO_ERR_RX;
 		goto out;
 	}
 
