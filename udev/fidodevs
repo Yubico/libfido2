@@ -11,6 +11,7 @@
 vendor STMICRO		0x0483	STMicroelectronics
 vendor INFINEON		0x058b	Infineon Technologies
 vendor SYNAPTICS	0x06cb	Synaptics Inc.
+vendor GEMALTO		0x08e6	Gemalto (Thales)
 vendor FEITIAN		0x096e	Feitian Technologies Co., Ltd.
 vendor YUBICO		0x1050	Yubico AB
 vendor SILICON		0x10c4	Silicon Laboratories, Inc.
@@ -42,6 +43,8 @@ product STMICRO		0xcdab	Unknown product
 product INFINEON	0x022d	Infineon FIDO
 
 product SYNAPTICS	0x0088	Kensington VeriMark
+
+product GEMALTO		0x34d2	SafeNet eToken Fusion
 
 product FEITIAN		0x0850	FS ePass FIDO
 product FEITIAN		0x0852	Unknown product
