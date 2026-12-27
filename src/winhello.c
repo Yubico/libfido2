@@ -607,7 +607,7 @@ unpack_user_id(fido_assert_t *assert, const WEBAUTHN_ASSERTION *wa)
 }
 
 static int
-unpack_hmac_secret(fido_blob_t *blob,
+unpack_hmac_secret(fido_blob_t *blob, size_t salt_len,
     const WEBAUTHN_HMAC_SECRET_SALT *pHmacSecret)
 {
 	if (pHmacSecret == NULL || pHmacSecret->cbFirst == 0 ||
@@ -630,6 +630,12 @@ unpack_hmac_secret(fido_blob_t *blob,
 		fido_log_debug("%s: fido_blob_append", __func__);
 		return -1;
 	}
+	if (blob->len != salt_len) {
+		fido_log_debug("%s: len %zu != %zu", __func__, blob->len,
+		    salt_len);
+		fido_blob_reset(blob);
+		return -1;
+	}
 
 	return 0;
 }
@@ -643,7 +649,7 @@ unpack_assert_hmac_secret(fido_assert_t *assert, const WEBAUTHN_ASSERTION *wa)
 		return 0; /* proceed without hmac-secret */
 	}
 	return unpack_hmac_secret(&assert->stmt[0].hmac_secret,
-	    wa->pHmacSecret);
+	    assert->ext.hmac_salt.len, wa->pHmacSecret);
 }
 
 static int
@@ -655,7 +661,8 @@ unpack_cred_hmac_secret(fido_cred_t *cred,
 		    (unsigned)att->dwVersion);
 		return 0; /* proceed without hmac-secret */
 	}
-	return unpack_hmac_secret(&cred->hmac_secret, att->pHmacSecret);
+	return unpack_hmac_secret(&cred->hmac_secret,
+	    cred->ext.hmac_salt.len, att->pHmacSecret);
 }
 
 static int
