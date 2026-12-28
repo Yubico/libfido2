@@ -110,6 +110,18 @@ The
 is ignored.
 .El
 .Pp
+A token limited to
+.Fa perm
+and
+.Fa rpid
+can only be requested from an authenticator that supports CTAP 2.1 UV
+token permissions; see
+.Xr fido_dev_supports_permissions 3 .
+On any other authenticator
+.Fn fido_dev_get_puat
+returns
+.Dv FIDO_ERR_UNSUPPORTED_OPTION .
+.Pp
 The
 .Fn fido_dev_set_puat
 function can be used to associate a token retrieved out-of-band with
