@@ -300,6 +300,14 @@ decrypt_hmac_secrets(const fido_dev_t *dev, fido_assert_t *assert,
 				    __func__, i);
 				return (-1);
 			}
+			if (stmt->hmac_secret.len !=
+			    assert->ext.hmac_salt.len) {
+				fido_log_debug("%s: len %zu != %zu %zu",
+				    __func__, stmt->hmac_secret.len,
+				    assert->ext.hmac_salt.len, i);
+				fido_blob_reset(&stmt->hmac_secret);
+				return (-1);
+			}
 		}
 	}
 

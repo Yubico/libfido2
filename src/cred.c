@@ -189,8 +189,19 @@ static int
 decrypt_hmac_secret(const fido_dev_t *dev, fido_cred_t *cred,
     const fido_blob_t *key)
 {
-	return (aes256_cbc_dec(dev, key, &cred->authdata_ext.hmac_secret_enc,
-	    &cred->hmac_secret));
+	if (aes256_cbc_dec(dev, key, &cred->authdata_ext.hmac_secret_enc,
+	    &cred->hmac_secret) < 0) {
+		fido_log_debug("%s: aes256_cbc_dec", __func__);
+		return (-1);
+	}
+	if (cred->hmac_secret.len != cred->ext.hmac_salt.len) {
+		fido_log_debug("%s: len %zu != %zu", __func__,
+		    cred->hmac_secret.len, cred->ext.hmac_salt.len);
+		fido_blob_reset(&cred->hmac_secret);
+		return (-1);
+	}
+
+	return (0);
 }
 
 int
