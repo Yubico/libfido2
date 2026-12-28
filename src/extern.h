@@ -255,7 +255,7 @@ int rs256_pk_verify_sig(const fido_blob_t *, const rs256_pk_t *,
     const fido_blob_t *);
 int eddsa_pk_verify_sig(const fido_blob_t *, const eddsa_pk_t *,
     const fido_blob_t *);
-int fido_get_signed_hash(int, fido_blob_t *, const fido_blob_t *,
+int fido_get_signed_msg(int, fido_blob_t *, const fido_blob_t *,
     const fido_blob_t *);
 int fido_get_signed_hash_tpm(fido_blob_t *, const fido_blob_t *,
     const fido_blob_t *, const fido_attstmt_t *, const fido_attcred_t *);
@@ -294,7 +294,7 @@ uint32_t uniform_random(uint32_t);
 #define FIDO_NFC_PREFIX		"nfc:"
 #define FIDO_PCSC_PREFIX	"pcsc:"
 #define FIDO_MAXMSG		32767
-#define FIDO_DIGEST_BUFSIZE	8192
+#define FIDO_MAXMSG_SIGNED	8192
 
 #ifdef __cplusplus
 } /* extern "C" */
