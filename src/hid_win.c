@@ -449,6 +449,7 @@ void
 fido_hid_close(void *handle)
 {
 	struct hid_win *ctx = handle;
+	DWORD n;
 
 	if (ctx->overlap.hEvent != NULL) {
 		if (ctx->report_pending) {
@@ -456,6 +457,11 @@ fido_hid_close(void *handle)
 			if (CancelIoEx(ctx->dev, &ctx->overlap) == 0)
 				fido_log_debug("%s CancelIoEx: 0x%lx",
 				    __func__, (u_long)GetLastError());
+			if (GetOverlappedResult(ctx->dev, &ctx->overlap, &n,
+			    TRUE) == 0)
+				fido_log_debug("%s GetOverlappedResult: 0x%lx",
+				    __func__, (u_long)GetLastError());
+			ctx->report_pending = 0;
 		}
 		CloseHandle(ctx->overlap.hEvent);
 	}
