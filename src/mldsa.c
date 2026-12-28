@@ -74,11 +74,13 @@ mldsa_pk_to_EVP_PKEY(const char *name, const void *ptr, size_t len)
 {
 	EVP_PKEY *pkey;
 
-	if ((pkey = EVP_PKEY_new_raw_public_key_ex(NULL, name, NULL, ptr, len)) == NULL) {
+	if ((pkey = EVP_PKEY_new_raw_public_key_ex(NULL, name, NULL, ptr,
+	    len)) == NULL) {
 		fido_log_debug("%s: EVP_PKEY_new_raw_public_key (%s)", __func__,
 		    name);
 		return NULL;
 	}
+
 	return pkey;
 }
 #endif
@@ -246,8 +248,8 @@ mldsa_verify_sig(const char *name, const fido_blob_t *msg,
 	}
 	if ((ctx = EVP_PKEY_CTX_new_from_pkey(NULL, pkey, NULL)) == NULL ||
 	    (alg = EVP_SIGNATURE_fetch(NULL, name, NULL)) == NULL) {
-	    fido_log_debug("%s: EVP_PKEY_CTX_new_from_pkey", __func__);
-	    goto fail;
+		fido_log_debug("%s: EVP_PKEY_CTX_new_from_pkey", __func__);
+		goto fail;
 	}
 	if (EVP_PKEY_verify_message_init(ctx, alg, NULL) != 1 ||
 	    EVP_PKEY_verify(ctx, sig->ptr, sig->len, msg->ptr, msg->len) != 1) {
@@ -259,6 +261,7 @@ mldsa_verify_sig(const char *name, const fido_blob_t *msg,
 fail:
 	EVP_SIGNATURE_free(alg);
 	EVP_PKEY_CTX_free(ctx);
+
 	return ok;
 }
 #endif
@@ -317,9 +320,9 @@ mldsa44_pk_verify_sig(const fido_blob_t *msg, const mldsa44_pk_t *pk,
 	}
 
 	ok = 0;
-
 fail:
 	EVP_PKEY_free(pkey);
+
 	return ok;
 }
 
@@ -337,9 +340,9 @@ mldsa65_pk_verify_sig(const fido_blob_t *msg, const mldsa65_pk_t *pk,
 	}
 
 	ok = 0;
-
 fail:
 	EVP_PKEY_free(pkey);
+
 	return ok;
 }
 
@@ -357,9 +360,9 @@ mldsa87_pk_verify_sig(const fido_blob_t *msg, const mldsa87_pk_t *pk,
 	}
 
 	ok = 0;
-
 fail:
 	EVP_PKEY_free(pkey);
+
 	return ok;
 }
 
@@ -370,14 +373,14 @@ decode_pubkey(const cbor_item_t *key, const cbor_item_t *val, void *arg)
 
 	if (cbor_isa_negint(key) == false ||
 	    cbor_int_get_width(key) != CBOR_INT_8)
-		return (0); /* ignore */
+		return 0; /* ignore */
 
 	switch (cbor_get_uint8(key)) {
 	case 0: /* akp pub */
-	    return fido_blob_decode(val, blob);
+		return fido_blob_decode(val, blob);
 	}
 
-	return (0); /* ignore */
+	return 0; /* ignore */
 }
 
 static int
@@ -397,6 +400,7 @@ mldsa_pk_decode(const cbor_item_t *item, void *ptr, size_t len)
 	}
 
 	memcpy(ptr, pk.ptr, len);
+
 	ok = 0;
 fail:
 	fido_blob_reset(&pk);
