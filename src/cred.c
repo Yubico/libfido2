@@ -328,7 +328,7 @@ fail:
 }
 
 static int
-verify_attstmt(const fido_blob_t *dgst, const fido_attstmt_t *attstmt)
+verify_attstmt(const fido_blob_t *msg, const fido_attstmt_t *attstmt)
 {
 	BIO		*rawcert = NULL;
 	X509		*cert = NULL;
@@ -359,28 +359,28 @@ verify_attstmt(const fido_blob_t *dgst, const fido_attstmt_t *attstmt)
 	switch (attstmt->alg) {
 	case COSE_UNSPEC:
 	case COSE_ES256:
-		ok = es256_verify_sig(dgst, pkey, &attstmt->sig);
+		ok = es256_verify_sig(msg, pkey, &attstmt->sig);
 		break;
 	case COSE_ES384:
-		ok = es384_verify_sig(dgst, pkey, &attstmt->sig);
+		ok = es384_verify_sig(msg, pkey, &attstmt->sig);
 		break;
 	case COSE_RS256:
-		ok = rs256_verify_sig(dgst, pkey, &attstmt->sig);
+		ok = rs256_verify_sig(msg, pkey, &attstmt->sig);
 		break;
 	case COSE_RS1:
-		ok = rs1_verify_sig(dgst, pkey, &attstmt->sig);
+		ok = rs1_verify_sig(msg, pkey, &attstmt->sig);
 		break;
 	case COSE_EDDSA:
-		ok = eddsa_verify_sig(dgst, pkey, &attstmt->sig);
+		ok = eddsa_verify_sig(msg, pkey, &attstmt->sig);
 		break;
 	case COSE_MLDSA44:
-		ok = mldsa44_verify_sig(dgst, pkey, &attstmt->sig);
+		ok = mldsa44_verify_sig(msg, pkey, &attstmt->sig);
 		break;
 	case COSE_MLDSA65:
-		ok = mldsa65_verify_sig(dgst, pkey, &attstmt->sig);
+		ok = mldsa65_verify_sig(msg, pkey, &attstmt->sig);
 		break;
 	case COSE_MLDSA87:
-		ok = mldsa87_verify_sig(dgst, pkey, &attstmt->sig);
+		ok = mldsa87_verify_sig(msg, pkey, &attstmt->sig);
 		break;
 	default:
 		fido_log_debug("%s: unknown alg %d", __func__, attstmt->alg);
@@ -398,15 +398,15 @@ fail:
 int
 fido_cred_verify(const fido_cred_t *cred)
 {
-	fido_blob_t	dgst;
+	fido_blob_t	msg;
 	int		cose_alg;
 	int		r;
 
-	if ((dgst.ptr = malloc(FIDO_DIGEST_BUFSIZE)) == NULL) {
+	if ((msg.ptr = malloc(FIDO_MAXMSG_SIGNED)) == NULL) {
 		fido_log_debug("%s: malloc", __func__);
 		return FIDO_ERR_INTERNAL;
 	}
-	dgst.len = FIDO_DIGEST_BUFSIZE;
+	msg.len = FIDO_MAXMSG_SIGNED;
 
 	/* do we have everything we need? */
 	if (cred->cdh.ptr == NULL || cred->authdata_cbor.ptr == NULL ||
@@ -446,14 +446,14 @@ fido_cred_verify(const fido_cred_t *cred)
 		cose_alg = COSE_ES256; /* backwards compat */
 
 	if (!strcmp(cred->fmt, "packed")) {
-		if (fido_get_signed_hash(cose_alg, &dgst, &cred->cdh,
+		if (fido_get_signed_msg(cose_alg, &msg, &cred->cdh,
 		    &cred->authdata_cbor) < 0) {
-			fido_log_debug("%s: fido_get_signed_hash", __func__);
+			fido_log_debug("%s: fido_get_signed_msg", __func__);
 			r = FIDO_ERR_INTERNAL;
 			goto out;
 		}
 	} else if (!strcmp(cred->fmt, "fido-u2f")) {
-		if (get_signed_hash_u2f(&dgst, cred->authdata.rp_id_hash,
+		if (get_signed_hash_u2f(&msg, cred->authdata.rp_id_hash,
 		    sizeof(cred->authdata.rp_id_hash), &cred->cdh,
 		    &cred->attcred.id, &cred->attcred.pubkey.es256) < 0) {
 			fido_log_debug("%s: get_signed_hash_u2f", __func__);
@@ -461,7 +461,7 @@ fido_cred_verify(const fido_cred_t *cred)
 			goto out;
 		}
 	} else if (!strcmp(cred->fmt, "tpm")) {
-		if (fido_get_signed_hash_tpm(&dgst, &cred->cdh,
+		if (fido_get_signed_hash_tpm(&msg, &cred->cdh,
 		    &cred->authdata_raw, &cred->attstmt, &cred->attcred) < 0) {
 			fido_log_debug("%s: fido_get_signed_hash_tpm", __func__);
 			r = FIDO_ERR_INTERNAL;
@@ -473,7 +473,7 @@ fido_cred_verify(const fido_cred_t *cred)
 		goto out;
 	}
 
-	if (verify_attstmt(&dgst, &cred->attstmt) < 0) {
+	if (verify_attstmt(&msg, &cred->attstmt) < 0) {
 		fido_log_debug("%s: verify_attstmt", __func__);
 		r = FIDO_ERR_INVALID_SIG;
 		goto out;
@@ -481,7 +481,7 @@ fido_cred_verify(const fido_cred_t *cred)
 
 	r = FIDO_OK;
 out:
-	fido_blob_reset(&dgst);
+	fido_blob_reset(&msg);
 
 	return (r);
 }
@@ -489,15 +489,15 @@ out:
 int
 fido_cred_verify_self(const fido_cred_t *cred)
 {
-	fido_blob_t	dgst;
+	fido_blob_t	msg;
 	int		ok = -1;
 	int		r;
 
-	if ((dgst.ptr = malloc(FIDO_DIGEST_BUFSIZE)) == NULL) {
+	if ((msg.ptr = malloc(FIDO_MAXMSG_SIGNED)) == NULL) {
 		fido_log_debug("%s: malloc", __func__);
 		return FIDO_ERR_INTERNAL;
 	}
-	dgst.len = FIDO_DIGEST_BUFSIZE;
+	msg.len = FIDO_MAXMSG_SIGNED;
 
 	/* do we have everything we need? */
 	if (cred->cdh.ptr == NULL || cred->authdata_cbor.ptr == NULL ||
@@ -534,14 +534,14 @@ fido_cred_verify_self(const fido_cred_t *cred)
 	}
 
 	if (!strcmp(cred->fmt, "packed")) {
-		if (fido_get_signed_hash(cred->attcred.type, &dgst, &cred->cdh,
+		if (fido_get_signed_msg(cred->attcred.type, &msg, &cred->cdh,
 		    &cred->authdata_cbor) < 0) {
-			fido_log_debug("%s: fido_get_signed_hash", __func__);
+			fido_log_debug("%s: fido_get_signed_msg", __func__);
 			r = FIDO_ERR_INTERNAL;
 			goto out;
 		}
 	} else if (!strcmp(cred->fmt, "fido-u2f")) {
-		if (get_signed_hash_u2f(&dgst, cred->authdata.rp_id_hash,
+		if (get_signed_hash_u2f(&msg, cred->authdata.rp_id_hash,
 		    sizeof(cred->authdata.rp_id_hash), &cred->cdh,
 		    &cred->attcred.id, &cred->attcred.pubkey.es256) < 0) {
 			fido_log_debug("%s: get_signed_hash_u2f", __func__);
@@ -556,31 +556,31 @@ fido_cred_verify_self(const fido_cred_t *cred)
 
 	switch (cred->attcred.type) {
 	case COSE_ES256:
-		ok = es256_pk_verify_sig(&dgst, &cred->attcred.pubkey.es256,
+		ok = es256_pk_verify_sig(&msg, &cred->attcred.pubkey.es256,
 		    &cred->attstmt.sig);
 		break;
 	case COSE_ES384:
-		ok = es384_pk_verify_sig(&dgst, &cred->attcred.pubkey.es384,
+		ok = es384_pk_verify_sig(&msg, &cred->attcred.pubkey.es384,
 		    &cred->attstmt.sig);
 		break;
 	case COSE_RS256:
-		ok = rs256_pk_verify_sig(&dgst, &cred->attcred.pubkey.rs256,
+		ok = rs256_pk_verify_sig(&msg, &cred->attcred.pubkey.rs256,
 		    &cred->attstmt.sig);
 		break;
 	case COSE_EDDSA:
-		ok = eddsa_pk_verify_sig(&dgst, &cred->attcred.pubkey.eddsa,
+		ok = eddsa_pk_verify_sig(&msg, &cred->attcred.pubkey.eddsa,
 		    &cred->attstmt.sig);
 		break;
 	case COSE_MLDSA44:
-		ok = mldsa44_pk_verify_sig(&dgst, &cred->attcred.pubkey.mldsa44,
+		ok = mldsa44_pk_verify_sig(&msg, &cred->attcred.pubkey.mldsa44,
 		    &cred->attstmt.sig);
 		break;
 	case COSE_MLDSA65:
-		ok = mldsa65_pk_verify_sig(&dgst, &cred->attcred.pubkey.mldsa65,
+		ok = mldsa65_pk_verify_sig(&msg, &cred->attcred.pubkey.mldsa65,
 		    &cred->attstmt.sig);
 		break;
 	case COSE_MLDSA87:
-		ok = mldsa87_pk_verify_sig(&dgst, &cred->attcred.pubkey.mldsa87,
+		ok = mldsa87_pk_verify_sig(&msg, &cred->attcred.pubkey.mldsa87,
 		    &cred->attstmt.sig);
 		break;
 	default:
@@ -596,7 +596,7 @@ fido_cred_verify_self(const fido_cred_t *cred)
 		r = FIDO_OK;
 
 out:
-	fido_blob_reset(&dgst);
+	fido_blob_reset(&msg);
 
 	return (r);
 }

@@ -454,23 +454,23 @@ get_es384_hash(fido_blob_t *dgst, const fido_blob_t *clientdata,
 }
 
 static int
-build_message(fido_blob_t *dgst, const fido_blob_t *clientdata,
+build_message(fido_blob_t *msg, const fido_blob_t *clientdata,
     const fido_blob_t *authdata)
 {
 	if (SIZE_MAX - authdata->len < clientdata->len ||
-	    dgst->len < authdata->len + clientdata->len) {
+	    msg->len < authdata->len + clientdata->len) {
 		return (-1);
 	}
 
-	memcpy(dgst->ptr, authdata->ptr, authdata->len);
-	memcpy(dgst->ptr + authdata->len, clientdata->ptr, clientdata->len);
-	dgst->len = authdata->len + clientdata->len;
+	memcpy(msg->ptr, authdata->ptr, authdata->len);
+	memcpy(msg->ptr + authdata->len, clientdata->ptr, clientdata->len);
+	msg->len = authdata->len + clientdata->len;
 
 	return (0);
 }
 
 int
-fido_get_signed_hash(int cose_alg, fido_blob_t *dgst,
+fido_get_signed_msg(int cose_alg, fido_blob_t *msg,
     const fido_blob_t *clientdata, const fido_blob_t *authdata_cbor)
 {
 	cbor_item_t		*item = NULL;
@@ -492,16 +492,16 @@ fido_get_signed_hash(int cose_alg, fido_blob_t *dgst,
 	switch (cose_alg) {
 	case COSE_ES256:
 	case COSE_RS256:
-		ok = get_es256_hash(dgst, clientdata, &authdata);
+		ok = get_es256_hash(msg, clientdata, &authdata);
 		break;
 	case COSE_ES384:
-		ok = get_es384_hash(dgst, clientdata, &authdata);
+		ok = get_es384_hash(msg, clientdata, &authdata);
 		break;
 	case COSE_EDDSA:
 	case COSE_MLDSA44:
 	case COSE_MLDSA65:
 	case COSE_MLDSA87:
-		ok = build_message(dgst, clientdata, &authdata);
+		ok = build_message(msg, clientdata, &authdata);
 		break;
 	default:
 		fido_log_debug("%s: unknown cose_alg", __func__);
@@ -518,16 +518,16 @@ int
 fido_assert_verify(const fido_assert_t *assert, size_t idx, int cose_alg,
     const void *pk)
 {
-	fido_blob_t		 dgst;
+	fido_blob_t		 msg;
 	const fido_assert_stmt	*stmt = NULL;
 	int			 ok = -1;
 	int			 r;
 
-	if ((dgst.ptr = malloc(FIDO_DIGEST_BUFSIZE)) == NULL) {
+	if ((msg.ptr = malloc(FIDO_MAXMSG_SIGNED)) == NULL) {
 		fido_log_debug("%s: malloc", __func__);
 		return FIDO_ERR_INTERNAL;
 	}
-	dgst.len = FIDO_DIGEST_BUFSIZE;
+	msg.len = FIDO_MAXMSG_SIGNED;
 
 	if (idx >= assert->stmt_len || pk == NULL) {
 		r = FIDO_ERR_INVALID_ARGUMENT;
@@ -565,34 +565,34 @@ fido_assert_verify(const fido_assert_t *assert, size_t idx, int cose_alg,
 		goto out;
 	}
 
-	if (fido_get_signed_hash(cose_alg, &dgst, &assert->cdh,
+	if (fido_get_signed_msg(cose_alg, &msg, &assert->cdh,
 	    &stmt->authdata_cbor) < 0) {
-		fido_log_debug("%s: fido_get_signed_hash", __func__);
+		fido_log_debug("%s: fido_get_signed_msg", __func__);
 		r = FIDO_ERR_INTERNAL;
 		goto out;
 	}
 
 	switch (cose_alg) {
 	case COSE_ES256:
-		ok = es256_pk_verify_sig(&dgst, pk, &stmt->sig);
+		ok = es256_pk_verify_sig(&msg, pk, &stmt->sig);
 		break;
 	case COSE_ES384:
-		ok = es384_pk_verify_sig(&dgst, pk, &stmt->sig);
+		ok = es384_pk_verify_sig(&msg, pk, &stmt->sig);
 		break;
 	case COSE_RS256:
-		ok = rs256_pk_verify_sig(&dgst, pk, &stmt->sig);
+		ok = rs256_pk_verify_sig(&msg, pk, &stmt->sig);
 		break;
 	case COSE_EDDSA:
-		ok = eddsa_pk_verify_sig(&dgst, pk, &stmt->sig);
+		ok = eddsa_pk_verify_sig(&msg, pk, &stmt->sig);
 		break;
 	case COSE_MLDSA44:
-		ok = mldsa44_pk_verify_sig(&dgst, pk, &stmt->sig);
+		ok = mldsa44_pk_verify_sig(&msg, pk, &stmt->sig);
 		break;
 	case COSE_MLDSA65:
-		ok = mldsa65_pk_verify_sig(&dgst, pk, &stmt->sig);
+		ok = mldsa65_pk_verify_sig(&msg, pk, &stmt->sig);
 		break;
 	case COSE_MLDSA87:
-		ok = mldsa87_pk_verify_sig(&dgst, pk, &stmt->sig);
+		ok = mldsa87_pk_verify_sig(&msg, pk, &stmt->sig);
 		break;
 	default:
 		fido_log_debug("%s: unsupported cose_alg %d", __func__,
@@ -606,7 +606,7 @@ fido_assert_verify(const fido_assert_t *assert, size_t idx, int cose_alg,
 	else
 		r = FIDO_OK;
 out:
-	fido_blob_reset(&dgst);
+	fido_blob_reset(&msg);
 
 	return (r);
 }
