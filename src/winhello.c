@@ -966,7 +966,8 @@ fido_winhello_open(fido_dev_t *dev)
 int
 fido_winhello_close(fido_dev_t *dev)
 {
-	memset(dev, 0, sizeof(*dev));
+	memset(&dev->attr, 0, sizeof(dev->attr));
+	dev->flags = 0;
 
 	return FIDO_OK;
 }
