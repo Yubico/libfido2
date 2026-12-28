@@ -3144,6 +3144,52 @@ empty_attstmt_fields(void)
 	free(attobj);
 }
 
+/*
+ * decode_attcred() allocates the credential id before reading it, so an
+ * authenticator that declares a credentialIdLength longer than the rest of
+ * authData leaves fido_cred_id_ptr() aimed at uninitialised heap. A failed
+ * fido_cred_set_attobj() must scrub the credential, as its siblings do.
+ */
+static void
+truncated_attcred(void)
+{
+	unsigned char authdata_trunc[sizeof(authdata_tpm_es256)];
+	struct cbor_load_result cbor;
+	unsigned char *attobj = NULL;
+	size_t len, alloclen = 0;
+	cbor_item_t *map;
+	fido_cred_t *c;
+
+	memcpy(authdata_trunc, authdata_tpm_es256, sizeof(authdata_trunc));
+	/* credentialIdLength; 32 bytes follow it, claim 65535 */
+	assert(authdata_trunc[55] == 0x00 && authdata_trunc[56] == 0x20);
+	authdata_trunc[55] = 0xff;
+	authdata_trunc[56] = 0xff;
+
+	assert((map = cbor_new_definite_map(3)) != NULL);
+	push_kv(map, "fmt", cbor_build_string("none"));
+	push_kv(map, "attStmt", cbor_new_definite_map(0));
+	push_kv(map, "authData", cbor_load(authdata_trunc,
+	    sizeof(authdata_trunc), &cbor));
+	assert((len = cbor_serialize_alloc(map, &attobj, &alloclen)));
+	cbor_decref(&map);
+
+	c = alloc_cred();
+	assert(fido_cred_set_type(c, COSE_ES256) == FIDO_OK);
+	assert(fido_cred_set_attobj(c, attobj, len) ==
+	    FIDO_ERR_INVALID_ARGUMENT);
+	assert(fido_cred_id_len(c) == 0);
+	assert(fido_cred_id_ptr(c) == NULL);
+	assert(fido_cred_authdata_len(c) == 0);
+	assert(fido_cred_authdata_ptr(c) == NULL);
+	assert(fido_cred_authdata_raw_len(c) == 0);
+	assert(fido_cred_authdata_raw_ptr(c) == NULL);
+	assert(fido_cred_attstmt_len(c) == 0);
+	assert(fido_cred_fmt(c) == NULL);
+	free_cred(c);
+	free(attobj);
+}
+
 int
 main(void)
 {
@@ -3180,6 +3226,7 @@ main(void)
 	attestation_object();
 	empty_attstmt();
 	empty_attstmt_fields();
+	truncated_attcred();
 	makecred();
 	entattest();
 
