@@ -828,23 +828,28 @@ fido_assert_reset_extattr(fido_assert_extattr_t *ext)
 	memset(ext, 0, sizeof(*ext));
 }
 
+static void
+fido_assert_reset_stmt(fido_assert_stmt *stmt)
+{
+	free(stmt->user.icon);
+	free(stmt->user.name);
+	free(stmt->user.display_name);
+	fido_blob_reset(&stmt->user.id);
+	fido_blob_reset(&stmt->id);
+	fido_blob_reset(&stmt->hmac_secret);
+	fido_blob_reset(&stmt->authdata_cbor);
+	fido_blob_reset(&stmt->authdata_raw);
+	fido_blob_reset(&stmt->largeblob_key);
+	fido_blob_reset(&stmt->sig);
+	fido_assert_reset_extattr(&stmt->authdata_ext);
+	memset(stmt, 0, sizeof(*stmt));
+}
+
 void
 fido_assert_reset_rx(fido_assert_t *assert)
 {
-	for (size_t i = 0; i < assert->stmt_cnt; i++) {
-		free(assert->stmt[i].user.icon);
-		free(assert->stmt[i].user.name);
-		free(assert->stmt[i].user.display_name);
-		fido_blob_reset(&assert->stmt[i].user.id);
-		fido_blob_reset(&assert->stmt[i].id);
-		fido_blob_reset(&assert->stmt[i].hmac_secret);
-		fido_blob_reset(&assert->stmt[i].authdata_cbor);
-		fido_blob_reset(&assert->stmt[i].authdata_raw);
-		fido_blob_reset(&assert->stmt[i].largeblob_key);
-		fido_blob_reset(&assert->stmt[i].sig);
-		fido_assert_reset_extattr(&assert->stmt[i].authdata_ext);
-		memset(&assert->stmt[i], 0, sizeof(assert->stmt[i]));
-	}
+	for (size_t i = 0; i < assert->stmt_cnt; i++)
+		fido_assert_reset_stmt(&assert->stmt[i]);
 	free(assert->stmt);
 	assert->stmt = NULL;
 	assert->stmt_len = 0;
@@ -1175,7 +1180,6 @@ fido_assert_set_sig(fido_assert_t *a, size_t idx, const unsigned char *ptr,
 	return (FIDO_OK);
 }
 
-/* XXX shrinking leaks memory; fortunately that shouldn't happen */
 int
 fido_assert_set_count(fido_assert_t *assert, size_t n)
 {
@@ -1188,10 +1192,21 @@ fido_assert_set_count(fido_assert_t *assert, size_t n)
 	}
 #endif
 
+	/* recallocarray() drops the tail; release it while we still can */
+	for (size_t i = n; i < assert->stmt_cnt; i++)
+		fido_assert_reset_stmt(&assert->stmt[i]);
+
 	new_stmt = recallocarray(assert->stmt, assert->stmt_cnt, n,
 	    sizeof(fido_assert_stmt));
-	if (new_stmt == NULL)
+	if (new_stmt == NULL) {
+		/* the dropped statements are gone; keep the count in sync */
+		if (assert->stmt_cnt > n) {
+			assert->stmt_cnt = n;
+			if (assert->stmt_len > n)
+				assert->stmt_len = n;
+		}
 		return (FIDO_ERR_INTERNAL);
+	}
 
 	assert->stmt = new_stmt;
 	assert->stmt_cnt = n;
