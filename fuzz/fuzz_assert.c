@@ -367,6 +367,27 @@ out:
 }
 
 /*
+ * Do a dummy conversion to exercise es512_pk_from_EVP_PKEY().
+ */
+static void
+es512_convert(const es512_pk_t *k)
+{
+	EVP_PKEY *pkey = NULL;
+	es512_pk_t *pk = NULL;
+	int r;
+
+	if ((pkey = es512_pk_to_EVP_PKEY(k)) == NULL ||
+	    (pk = es512_pk_new()) == NULL)
+		goto out;
+
+	r = es512_pk_from_EVP_PKEY(pk, pkey);
+	consume(&r, sizeof(r));
+out:
+	es512_pk_free(&pk);
+	EVP_PKEY_free(pkey);
+}
+
+/*
  * Do a dummy conversion to exercise rs256_pk_from_EVP_PKEY().
  */
 static void
@@ -416,6 +437,7 @@ test(const struct param *p)
 	fido_assert_t *assert = NULL;
 	es256_pk_t *es256_pk = NULL;
 	es384_pk_t *es384_pk = NULL;
+	es512_pk_t *es512_pk = NULL;
 	rs256_pk_t *rs256_pk = NULL;
 	eddsa_pk_t *eddsa_pk = NULL;
 	uint8_t flags;
@@ -428,7 +450,7 @@ test(const struct param *p)
 	fido_init(FIDO_DEBUG);
 	fido_set_log_handler(consume_str);
 
-	switch (p->type & 3) {
+	switch (p->type % 5) {
 	case 0:
 		cose_alg = COSE_ES256;
 
@@ -464,6 +486,19 @@ test(const struct param *p)
 		pk = es384_pk;
 
 		es384_convert(pk);
+
+		break;
+	case 3:
+		cose_alg = COSE_ES512;
+
+		if ((es512_pk = es512_pk_new()) == NULL)
+			return;
+
+		/* XXX reuse p->es256 as es512 */
+		es512_pk_from_ptr(es512_pk, p->es256.body, p->es256.len);
+		pk = es512_pk;
+
+		es512_convert(pk);
 
 		break;
 	default:
@@ -522,6 +557,7 @@ test(const struct param *p)
 out:
 	es256_pk_free(&es256_pk);
 	es384_pk_free(&es384_pk);
+	es512_pk_free(&es512_pk);
 	rs256_pk_free(&rs256_pk);
 	eddsa_pk_free(&eddsa_pk);
 
