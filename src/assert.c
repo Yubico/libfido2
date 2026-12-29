@@ -1198,8 +1198,15 @@ fido_assert_set_count(fido_assert_t *assert, size_t n)
 
 	new_stmt = recallocarray(assert->stmt, assert->stmt_cnt, n,
 	    sizeof(fido_assert_stmt));
-	if (new_stmt == NULL)
+	if (new_stmt == NULL) {
+		/* the dropped statements are gone; keep the count in sync */
+		if (assert->stmt_cnt > n) {
+			assert->stmt_cnt = n;
+			if (assert->stmt_len > n)
+				assert->stmt_len = n;
+		}
 		return (FIDO_ERR_INTERNAL);
+	}
 
 	assert->stmt = new_stmt;
 	assert->stmt_cnt = n;
