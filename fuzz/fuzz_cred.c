@@ -403,7 +403,7 @@ test_cred(const struct param *p)
 	if ((cred = fido_cred_new()) == NULL)
 		return;
 
-	switch (p->type & 3) {
+	switch (p->type % 5) {
 	case 0:
 		cose_alg = COSE_ES256;
 		break;
@@ -412,6 +412,9 @@ test_cred(const struct param *p)
 		break;
 	case 2:
 		cose_alg = COSE_ES384;
+		break;
+	case 3:
+		cose_alg = COSE_ES512;
 		break;
 	default:
 		cose_alg = COSE_EDDSA;

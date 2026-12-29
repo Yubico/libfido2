@@ -169,6 +169,14 @@ or
 The latter two are meant to be used in contexts where the
 credential's complete attestation statement is not available or
 required.
+When only the signature and certificate are supplied for packed
+attestation,
+.Xr fido_cred_verify 3
+assumes ES384 for a P-384 attestation key, ES512 for P-521, and
+ES256 otherwise.
+Use
+.Fn fido_cred_set_attstmt
+to retain the algorithm specified by the authenticator.
 .Pp
 The attestation object passed to
 .Fn fido_cred_set_attobj
@@ -418,11 +426,12 @@ where
 is
 .Dv COSE_ES256 ,
 .Dv COSE_ES384 ,
+.Dv COSE_ES512 ,
 .Dv COSE_RS256 ,
 or
 .Dv COSE_EDDSA .
 The type of a credential may only be set once.
-Note that not all authenticators support COSE_RS256, COSE_ES384, or
+Note that not all authenticators support COSE_RS256, COSE_ES384, COSE_ES512, or
 COSE_EDDSA.
 .Pp
 Use of the

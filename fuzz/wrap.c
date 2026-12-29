@@ -191,6 +191,14 @@ WRAP(int,
 	1
 )
 
+WRAP(int,
+	BN_bn2binpad,
+	(const BIGNUM *a, unsigned char *to, int len),
+	-1,
+	(a, to, len),
+	1
+)
+
 WRAP(BIGNUM *,
 	BN_CTX_get,
 	(BN_CTX *ctx),
@@ -409,6 +417,14 @@ WRAP(const EVP_MD *,
 
 WRAP(const EVP_MD *,
 	EVP_sha384,
+	(void),
+	NULL,
+	(),
+	1
+)
+
+WRAP(const EVP_MD *,
+	EVP_sha512,
 	(void),
 	NULL,
 	(),

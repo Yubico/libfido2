@@ -19,6 +19,7 @@ cd "$1"
 DEV="$2"
 TYPE="es256"
 #TYPE="es384"
+#TYPE="es512"
 #TYPE="eddsa"
 OPTIONS="$(fido2-token -I "${DEV}" | grep options:)"
 

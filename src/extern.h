@@ -78,8 +78,10 @@ int cbor_decode_pubkey(const cbor_item_t *, int *, void *);
 int cbor_decode_rp_entity(const cbor_item_t *, fido_rp_t *);
 int cbor_decode_uint64(const cbor_item_t *, uint64_t *);
 int cbor_decode_user(const cbor_item_t *, fido_user_t *);
+int ec_pk_decode(const cbor_item_t *, unsigned char *, unsigned char *, size_t);
 int es256_pk_decode(const cbor_item_t *, es256_pk_t *);
 int es384_pk_decode(const cbor_item_t *, es384_pk_t *);
+int es512_pk_decode(const cbor_item_t *, es512_pk_t *);
 int rs256_pk_decode(const cbor_item_t *, rs256_pk_t *);
 int eddsa_pk_decode(const cbor_item_t *, eddsa_pk_t *);
 int mldsa44_pk_decode(const cbor_item_t *, mldsa44_pk_t *);
@@ -234,16 +236,18 @@ int fido_to_uint64(const char *, int, uint64_t *);
 
 /* crypto */
 int eddsa_verify_sig(const fido_blob_t *, EVP_PKEY *, const fido_blob_t *);
-int es256_verify_sig(const fido_blob_t *, EVP_PKEY *, const fido_blob_t *);
-int es384_verify_sig(const fido_blob_t *, EVP_PKEY *, const fido_blob_t *);
+const EC_KEY *ec_get0_key(const EVP_PKEY *);
+EVP_PKEY *ec_pk_to_EVP_PKEY(int, const unsigned char *, const unsigned char *,
+    int);
+int ec_pk_from_EC_KEY(int, const EC_KEY *, unsigned char *, unsigned char *,
+    int);
+int ecdsa_verify_sig(const fido_blob_t *, EVP_PKEY *, const fido_blob_t *);
 int mldsa44_verify_sig(const fido_blob_t *, EVP_PKEY *, const fido_blob_t *);
 int mldsa65_verify_sig(const fido_blob_t *, EVP_PKEY *, const fido_blob_t *);
 int mldsa87_verify_sig(const fido_blob_t *, EVP_PKEY *, const fido_blob_t *);
 int rs1_verify_sig(const fido_blob_t *, EVP_PKEY *, const fido_blob_t *);
 int rs256_verify_sig(const fido_blob_t *, EVP_PKEY *, const fido_blob_t *);
-int es256_pk_verify_sig(const fido_blob_t *, const es256_pk_t *,
-    const fido_blob_t *);
-int es384_pk_verify_sig(const fido_blob_t *, const es384_pk_t *,
+int ecdsa_pk_verify_sig(int, const fido_blob_t *, const void *,
     const fido_blob_t *);
 int mldsa44_pk_verify_sig(const fido_blob_t *, const mldsa44_pk_t *,
     const fido_blob_t *);

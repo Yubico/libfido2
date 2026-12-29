@@ -47,7 +47,7 @@ The following examples are provided:
 	Configures <pin> as the new PIN of <device>. If [oldpin] is provided,
 	the device's PIN is changed from [oldpin] to <pin>.
 
-- cred [-t es256|es384|rs256|eddsa] [-k pubkey] [-ei cred_id] [-P pin]
+- cred [-t es256|es384|es512|rs256|eddsa] [-k pubkey] [-ei cred_id] [-P pin]
        [-T seconds] [-b blobkey] [-hruv] [-c cred_protect] <device>
 
 	Creates a new credential on <device> and verify that the credential
@@ -67,7 +67,7 @@ The following examples are provided:
 	will be bound by the specified protection policy. If the option -a is
 	specified, enterprise attestation will be requested.
 
-- assert [-t es256|es384|rs256|eddsa] [-a cred_id] [-h hmac_secret] [-P pin]
+- assert [-t es256|es384|es512|rs256|eddsa] [-a cred_id] [-h hmac_secret] [-P pin]
          [-s hmac_salt] [-T seconds] [-b blobkey] [-puv] <pubkey> <device>
 
 	Asks <device> for a FIDO2 assertion corresponding to [cred_id],

@@ -1045,6 +1045,13 @@ get_cose_alg(const cbor_item_t *item, int *cose_alg)
 			return (-1);
 		}
 		break;
+	case COSE_ES512:
+		if (cose_key.kty != COSE_KTY_EC2 ||
+		    cose_key.crv != COSE_P521) {
+			fido_log_debug("%s: invalid kty/crv", __func__);
+			return (-1);
+		}
+		break;
 	case COSE_EDDSA:
 		if (cose_key.kty != COSE_KTY_OKP ||
 		    cose_key.crv != COSE_ED25519) {
@@ -1095,6 +1102,12 @@ cbor_decode_pubkey(const cbor_item_t *item, int *type, void *key)
 	case COSE_ES384:
 		if (es384_pk_decode(item, key) < 0) {
 			fido_log_debug("%s: es384_pk_decode", __func__);
+			return (-1);
+		}
+		break;
+	case COSE_ES512:
+		if (es512_pk_decode(item, key) < 0) {
+			fido_log_debug("%s: es512_pk_decode", __func__);
 			return (-1);
 		}
 		break;
@@ -1569,6 +1582,7 @@ static bool attstmt_alg_supported(int alg)
 	switch (alg) {
 	case COSE_ES256:
 	case COSE_ES384:
+	case COSE_ES512:
 	case COSE_RS256:
 	case COSE_EDDSA:
 	case COSE_RS1:

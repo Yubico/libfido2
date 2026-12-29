@@ -15,6 +15,7 @@
 #include <fido.h>
 #include <fido/es256.h>
 #include <fido/es384.h>
+#include <fido/es512.h>
 #include <fido/rs256.h>
 #include <fido/eddsa.h>
 #include <fido/mldsa.h>
@@ -322,6 +323,44 @@ fail:
 	return (ok);
 }
 
+int
+write_es512_pubkey(FILE *f, const void *ptr, size_t len)
+{
+	EVP_PKEY *pkey = NULL;
+	es512_pk_t *pk = NULL;
+	int ok = -1;
+
+	if ((pk = es512_pk_new()) == NULL) {
+		warnx("es512_pk_new");
+		goto fail;
+	}
+
+	if (es512_pk_from_ptr(pk, ptr, len) != FIDO_OK) {
+		warnx("es512_pk_from_ptr");
+		goto fail;
+	}
+
+	if ((pkey = es512_pk_to_EVP_PKEY(pk)) == NULL) {
+		warnx("es512_pk_to_EVP_PKEY");
+		goto fail;
+	}
+
+	if (PEM_write_PUBKEY(f, pkey) == 0) {
+		warnx("PEM_write_PUBKEY");
+		goto fail;
+	}
+
+	ok = 0;
+fail:
+	es512_pk_free(&pk);
+
+	if (pkey != NULL) {
+		EVP_PKEY_free(pkey);
+	}
+
+	return (ok);
+}
+
 RSA *
 read_rsa_pubkey(const char *path)
 {
@@ -589,6 +628,10 @@ print_cred(FILE *out_f, int type, const fido_cred_t *cred)
 		write_es384_pubkey(out_f, fido_cred_pubkey_ptr(cred),
 		    fido_cred_pubkey_len(cred));
 		break;
+	case COSE_ES512:
+		write_es512_pubkey(out_f, fido_cred_pubkey_ptr(cred),
+		    fido_cred_pubkey_len(cred));
+		break;
 	case COSE_RS256:
 		write_rsa_pubkey(out_f, fido_cred_pubkey_ptr(cred),
 		    fido_cred_pubkey_len(cred));
@@ -623,6 +666,8 @@ cose_type(const char *str, int *type)
 		*type = COSE_ES256;
 	else if (strcmp(str, "es384") == 0)
 		*type = COSE_ES384;
+	else if (strcmp(str, "es512") == 0)
+		*type = COSE_ES512;
 	else if (strcmp(str, "rs256") == 0)
 		*type = COSE_RS256;
 	else if (strcmp(str, "eddsa") == 0)
@@ -649,6 +694,8 @@ cose_string(int type)
 		return ("es256");
 	case COSE_ES384:
 		return ("es384");
+	case COSE_ES512:
+		return ("es512");
 	case COSE_RS256:
 		return ("rs256");
 	case COSE_EDDSA:

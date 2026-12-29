@@ -60,6 +60,8 @@ may be
 (denoting ECDSA over NIST P-256 with SHA-256),
 .Em es384
 (denoting ECDSA over NIST P-384 with SHA-384),
+.Em es512
+(denoting ECDSA over NIST P-521 with SHA-512),
 .Em rs256
 (denoting 2048-bit RSA with PKCS#1.5 padding and SHA-256), or
 .Em eddsa
@@ -318,6 +320,15 @@ verify it, and save the id and the public key of the credential in
 .Xr fido2-assert 1 ,
 .Xr fido2-token 1
 .Sh CAVEATS
+The input format for
+.Fl V
+omits the attestation signature algorithm.
+For packed Basic Attestation,
+.Nm
+assumes ES256 for a P-256 attestation key, ES384 for P-384, and ES512
+for P-521.
+The credential key may use a different algorithm.
+.Pp
 Please note that
 .Nm
 handles Basic Attestation and Self Attestation transparently.

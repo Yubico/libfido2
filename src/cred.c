@@ -5,6 +5,7 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
+#include <openssl/obj_mac.h>
 #include <openssl/sha.h>
 #include <openssl/x509.h>
 
@@ -327,78 +328,93 @@ fail:
 	return (ok);
 }
 
-static int
-verify_attstmt(const fido_blob_t *dgst, const fido_attstmt_t *attstmt)
+static EVP_PKEY *
+attstmt_key(const fido_attstmt_t *attstmt)
 {
 	BIO		*rawcert = NULL;
 	X509		*cert = NULL;
 	EVP_PKEY	*pkey = NULL;
-	int		 ok = -1;
 
 	if (!attstmt->x5c.len) {
 		fido_log_debug("%s: x5c.len=%zu", __func__, attstmt->x5c.len);
-		return (-1);
+		return (NULL);
 	}
 
 	/* openssl needs ints */
 	if (attstmt->x5c.ptr[0].len > INT_MAX) {
 		fido_log_debug("%s: x5c[0].len=%zu", __func__,
 		    attstmt->x5c.ptr[0].len);
-		return (-1);
+		return (NULL);
 	}
 
 	/* fetch key from x509 */
 	if ((rawcert = BIO_new_mem_buf(attstmt->x5c.ptr[0].ptr,
 	    (int)attstmt->x5c.ptr[0].len)) == NULL ||
 	    (cert = d2i_X509_bio(rawcert, NULL)) == NULL ||
-	    (pkey = X509_get_pubkey(cert)) == NULL) {
+	    (pkey = X509_get_pubkey(cert)) == NULL)
 		fido_log_debug("%s: x509 key", __func__);
-		goto fail;
-	}
 
-	switch (attstmt->alg) {
-	case COSE_UNSPEC:
-	case COSE_ES256:
-		ok = es256_verify_sig(dgst, pkey, &attstmt->sig);
-		break;
-	case COSE_ES384:
-		ok = es384_verify_sig(dgst, pkey, &attstmt->sig);
-		break;
-	case COSE_RS256:
-		ok = rs256_verify_sig(dgst, pkey, &attstmt->sig);
-		break;
-	case COSE_RS1:
-		ok = rs1_verify_sig(dgst, pkey, &attstmt->sig);
-		break;
-	case COSE_EDDSA:
-		ok = eddsa_verify_sig(dgst, pkey, &attstmt->sig);
-		break;
-	case COSE_MLDSA44:
-		ok = mldsa44_verify_sig(dgst, pkey, &attstmt->sig);
-		break;
-	case COSE_MLDSA65:
-		ok = mldsa65_verify_sig(dgst, pkey, &attstmt->sig);
-		break;
-	case COSE_MLDSA87:
-		ok = mldsa87_verify_sig(dgst, pkey, &attstmt->sig);
-		break;
-	default:
-		fido_log_debug("%s: unknown alg %d", __func__, attstmt->alg);
-		break;
-	}
-
-fail:
 	BIO_free(rawcert);
 	X509_free(cert);
-	EVP_PKEY_free(pkey);
 
-	return (ok);
+	return (pkey);
+}
+
+/* The separate signature and certificate setters carry no COSE algorithm. */
+static int
+packed_alg(const fido_attstmt_t *attstmt, const EVP_PKEY *pkey)
+{
+	const EC_KEY	*ec;
+	const EC_GROUP	*group;
+
+	if (attstmt->alg != COSE_UNSPEC)
+		return (attstmt->alg);
+	if (attstmt->cbor.ptr == NULL && (ec = ec_get0_key(pkey)) != NULL &&
+	    (group = EC_KEY_get0_group(ec)) != NULL) {
+		switch (EC_GROUP_get_curve_name(group)) {
+		case NID_secp384r1:
+			return (COSE_ES384);
+		case NID_secp521r1:
+			return (COSE_ES512);
+		}
+	}
+
+	return (COSE_ES256); /* backwards compat */
+}
+
+static int
+verify_attstmt(int cose_alg, const fido_blob_t *dgst, EVP_PKEY *pkey,
+    const fido_blob_t *sig)
+{
+	switch (cose_alg) {
+	case COSE_UNSPEC: /* fido-u2f */
+	case COSE_ES256:
+	case COSE_ES384:
+	case COSE_ES512:
+		return (ecdsa_verify_sig(dgst, pkey, sig));
+	case COSE_RS256:
+		return (rs256_verify_sig(dgst, pkey, sig));
+	case COSE_RS1:
+		return (rs1_verify_sig(dgst, pkey, sig));
+	case COSE_EDDSA:
+		return (eddsa_verify_sig(dgst, pkey, sig));
+	case COSE_MLDSA44:
+		return (mldsa44_verify_sig(dgst, pkey, sig));
+	case COSE_MLDSA65:
+		return (mldsa65_verify_sig(dgst, pkey, sig));
+	case COSE_MLDSA87:
+		return (mldsa87_verify_sig(dgst, pkey, sig));
+	default:
+		fido_log_debug("%s: unknown alg %d", __func__, cose_alg);
+		return (-1);
+	}
 }
 
 int
 fido_cred_verify(const fido_cred_t *cred)
 {
 	fido_blob_t	dgst;
+	EVP_PKEY	*pkey = NULL;
 	int		cose_alg;
 	int		r;
 
@@ -442,10 +458,14 @@ fido_cred_verify(const fido_cred_t *cred)
 		goto out;
 	}
 
-	if ((cose_alg = cred->attstmt.alg) == COSE_UNSPEC)
-		cose_alg = COSE_ES256; /* backwards compat */
+	if ((pkey = attstmt_key(&cred->attstmt)) == NULL) {
+		r = FIDO_ERR_INVALID_SIG;
+		goto out;
+	}
 
+	cose_alg = cred->attstmt.alg;
 	if (!strcmp(cred->fmt, "packed")) {
+		cose_alg = packed_alg(&cred->attstmt, pkey);
 		if (fido_get_signed_hash(cose_alg, &dgst, &cred->cdh,
 		    &cred->authdata_cbor) < 0) {
 			fido_log_debug("%s: fido_get_signed_hash", __func__);
@@ -473,7 +493,7 @@ fido_cred_verify(const fido_cred_t *cred)
 		goto out;
 	}
 
-	if (verify_attstmt(&dgst, &cred->attstmt) < 0) {
+	if (verify_attstmt(cose_alg, &dgst, pkey, &cred->attstmt.sig) < 0) {
 		fido_log_debug("%s: verify_attstmt", __func__);
 		r = FIDO_ERR_INVALID_SIG;
 		goto out;
@@ -481,6 +501,7 @@ fido_cred_verify(const fido_cred_t *cred)
 
 	r = FIDO_OK;
 out:
+	EVP_PKEY_free(pkey);
 	fido_blob_reset(&dgst);
 
 	return (r);
@@ -556,12 +577,10 @@ fido_cred_verify_self(const fido_cred_t *cred)
 
 	switch (cred->attcred.type) {
 	case COSE_ES256:
-		ok = es256_pk_verify_sig(&dgst, &cred->attcred.pubkey.es256,
-		    &cred->attstmt.sig);
-		break;
 	case COSE_ES384:
-		ok = es384_pk_verify_sig(&dgst, &cred->attcred.pubkey.es384,
-		    &cred->attstmt.sig);
+	case COSE_ES512:
+		ok = ecdsa_pk_verify_sig(cred->attcred.type, &dgst,
+		    fido_cred_pubkey_ptr(cred), &cred->attstmt.sig);
 		break;
 	case COSE_RS256:
 		ok = rs256_pk_verify_sig(&dgst, &cred->attcred.pubkey.rs256,
@@ -1178,9 +1197,9 @@ fido_cred_set_type(fido_cred_t *cred, int cose_alg)
 	if (cred->type != 0)
 		return (FIDO_ERR_INVALID_ARGUMENT);
 	if (cose_alg != COSE_ES256 && cose_alg != COSE_ES384 &&
-	    cose_alg != COSE_RS256 && cose_alg != COSE_EDDSA &&
-	    cose_alg != COSE_MLDSA44 && cose_alg != COSE_MLDSA65 &&
-	    cose_alg != COSE_MLDSA87)
+	    cose_alg != COSE_ES512 && cose_alg != COSE_RS256 &&
+	    cose_alg != COSE_EDDSA && cose_alg != COSE_MLDSA44 &&
+	    cose_alg != COSE_MLDSA65 && cose_alg != COSE_MLDSA87)
 		return (FIDO_ERR_INVALID_ARGUMENT);
 
 	cred->type = cose_alg;
@@ -1314,6 +1333,9 @@ fido_cred_pubkey_ptr(const fido_cred_t *cred)
 	case COSE_ES384:
 		ptr = &cred->attcred.pubkey.es384;
 		break;
+	case COSE_ES512:
+		ptr = &cred->attcred.pubkey.es512;
+		break;
 	case COSE_RS256:
 		ptr = &cred->attcred.pubkey.rs256;
 		break;
@@ -1348,6 +1370,9 @@ fido_cred_pubkey_len(const fido_cred_t *cred)
 		break;
 	case COSE_ES384:
 		len = sizeof(cred->attcred.pubkey.es384);
+		break;
+	case COSE_ES512:
+		len = sizeof(cred->attcred.pubkey.es512);
 		break;
 	case COSE_RS256:
 		len = sizeof(cred->attcred.pubkey.rs256);

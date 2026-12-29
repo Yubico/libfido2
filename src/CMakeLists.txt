@@ -18,11 +18,13 @@ list(APPEND FIDO_SOURCES
 	cred.c
 	credman.c
 	dev.c
+	ec.c
 	ecdh.c
 	eddsa.c
 	err.c
 	es256.c
 	es384.c
+	es512.c
 	hid.c
 	info.c
 	io.c

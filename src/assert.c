@@ -406,14 +406,14 @@ check_extensions(int authdata_ext, int ext)
 }
 
 static int
-get_es256_hash(fido_blob_t *dgst, const fido_blob_t *clientdata,
-    const fido_blob_t *authdata)
+hash_message(fido_blob_t *dgst, const fido_blob_t *clientdata,
+    const fido_blob_t *authdata, const EVP_MD *md)
 {
-	const EVP_MD	*md;
 	EVP_MD_CTX	*ctx = NULL;
+	int		 len;
 
-	if (dgst->len < SHA256_DIGEST_LENGTH ||
-	    (md = EVP_sha256()) == NULL ||
+	if (md == NULL || (len = EVP_MD_size(md)) <= 0 ||
+	    (size_t)len > dgst->len ||
 	    (ctx = EVP_MD_CTX_new()) == NULL ||
 	    EVP_DigestInit_ex(ctx, md, NULL) != 1 ||
 	    EVP_DigestUpdate(ctx, authdata->ptr, authdata->len) != 1 ||
@@ -422,32 +422,7 @@ get_es256_hash(fido_blob_t *dgst, const fido_blob_t *clientdata,
 		EVP_MD_CTX_free(ctx);
 		return (-1);
 	}
-	dgst->len = SHA256_DIGEST_LENGTH;
-
-	EVP_MD_CTX_free(ctx);
-
-	return (0);
-}
-
-static int
-get_es384_hash(fido_blob_t *dgst, const fido_blob_t *clientdata,
-    const fido_blob_t *authdata)
-{
-	const EVP_MD	*md;
-	EVP_MD_CTX	*ctx = NULL;
-
-	if (dgst->len < SHA384_DIGEST_LENGTH ||
-	    (md = EVP_sha384()) == NULL ||
-	    (ctx = EVP_MD_CTX_new()) == NULL ||
-	    EVP_DigestInit_ex(ctx, md, NULL) != 1 ||
-	    EVP_DigestUpdate(ctx, authdata->ptr, authdata->len) != 1 ||
-	    EVP_DigestUpdate(ctx, clientdata->ptr, clientdata->len) != 1 ||
-	    EVP_DigestFinal_ex(ctx, dgst->ptr, NULL) != 1) {
-		EVP_MD_CTX_free(ctx);
-		return (-1);
-	}
-	dgst->len = SHA384_DIGEST_LENGTH;
-
+	dgst->len = (size_t)len;
 	EVP_MD_CTX_free(ctx);
 
 	return (0);
@@ -492,10 +467,13 @@ fido_get_signed_hash(int cose_alg, fido_blob_t *dgst,
 	switch (cose_alg) {
 	case COSE_ES256:
 	case COSE_RS256:
-		ok = get_es256_hash(dgst, clientdata, &authdata);
+		ok = hash_message(dgst, clientdata, &authdata, EVP_sha256());
 		break;
 	case COSE_ES384:
-		ok = get_es384_hash(dgst, clientdata, &authdata);
+		ok = hash_message(dgst, clientdata, &authdata, EVP_sha384());
+		break;
+	case COSE_ES512:
+		ok = hash_message(dgst, clientdata, &authdata, EVP_sha512());
 		break;
 	case COSE_EDDSA:
 	case COSE_MLDSA44:
@@ -574,10 +552,9 @@ fido_assert_verify(const fido_assert_t *assert, size_t idx, int cose_alg,
 
 	switch (cose_alg) {
 	case COSE_ES256:
-		ok = es256_pk_verify_sig(&dgst, pk, &stmt->sig);
-		break;
 	case COSE_ES384:
-		ok = es384_pk_verify_sig(&dgst, pk, &stmt->sig);
+	case COSE_ES512:
+		ok = ecdsa_pk_verify_sig(cose_alg, &dgst, pk, &stmt->sig);
 		break;
 	case COSE_RS256:
 		ok = rs256_pk_verify_sig(&dgst, pk, &stmt->sig);

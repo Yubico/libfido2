@@ -107,6 +107,7 @@
 #define COSE_EDDSA	-8
 #define COSE_ECDH_ES256	-25
 #define COSE_ES384	-35
+#define COSE_ES512	-36
 #define COSE_MLDSA44	-48
 #define COSE_MLDSA65	-49
 #define COSE_MLDSA87	-50
@@ -122,6 +123,7 @@
 /* Supported curves. */
 #define COSE_P256	1
 #define COSE_P384	2
+#define COSE_P521	3
 #define COSE_ED25519	6
 
 /* Supported extensions. */
