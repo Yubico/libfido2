@@ -169,6 +169,43 @@ has_pin(void)
 	wiredata_clear(&wiredata);
 }
 
+/*
+ * A CTAPHID_ERROR frame on the request's channel ends a touch poll with its
+ * code, instead of being ignored like a read that timed out.
+ */
+static void
+touch_ctaphid_error(void)
+{
+	const uint8_t	 touch_error_data[] = {
+			    WIREDATA_CTAP_CBOR_INFO,
+			    WIREDATA_CTAP_KEEPALIVE,
+			    /* CTAPHID_ERROR, one byte: 0x2f */
+			    0x00, 0x22, 0x00, 0x02, 0xbf, 0x00, 0x01, 0x2f,
+			    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+			    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+			    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+			    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+			    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+			    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+			    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+			 };
+	uint8_t		*wiredata;
+	fido_dev_t	*dev = NULL;
+	int		 touched = -1;
+
+	wiredata = wiredata_setup(touch_error_data, sizeof(touch_error_data));
+	assert((dev = fido_dev_new()) != NULL);
+	setup_dummy_io(dev);
+	assert(fido_dev_open(dev, "dummy") == FIDO_OK);
+	assert(fido_dev_get_touch_begin(dev) == FIDO_OK);
+	assert(fido_dev_get_touch_status(dev, &touched, -1) ==
+	    FIDO_ERR_USER_ACTION_TIMEOUT);
+	assert(touched == 0);
+	assert(fido_dev_close(dev) == FIDO_OK);
+	fido_dev_free(&dev);
+	wiredata_clear(&wiredata);
+}
+
 static void
 timeout_rx(void)
 {
@@ -335,6 +372,7 @@ main(void)
 	has_pin();
 	timeout_rx();
 	timeout_ok();
+	touch_ctaphid_error();
 	timeout_misc();
 	empty_cbor_info();
 	reused_cbor_info();
