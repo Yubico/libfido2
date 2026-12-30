@@ -5,6 +5,8 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
+#include <string.h>
+
 #include "fido.h"
 
 #ifndef TLS
@@ -12,6 +14,8 @@
 #endif
 
 static TLS bool disable_u2f_fallback;
+
+#define CTAP_INIT_MAX_STALE	32
 
 #ifdef FIDO_FUZZ
 static void
@@ -171,22 +175,38 @@ fido_dev_open_rx(fido_dev_t *dev, int *ms)
 	int			 reply_len;
 	int			 r;
 
-	if ((reply_len = fido_rx(dev, CTAP_CMD_INIT, &dev->attr,
-	    sizeof(dev->attr), ms)) < 0) {
-		fido_log_debug("%s: fido_rx", __func__);
-		r = FIDO_ERR_RX;
-		goto fail;
-	}
+	for (int stale = 0; ; stale++) {
+		memset(&dev->attr, 0, sizeof(dev->attr));
+		if ((reply_len = fido_rx(dev, CTAP_CMD_INIT, &dev->attr,
+		    sizeof(dev->attr), ms)) < 0) {
+			fido_log_debug("%s: fido_rx", __func__);
+			r = FIDO_ERR_RX;
+			goto fail;
+		}
 
 #ifdef FIDO_FUZZ
-	dev->attr.nonce = dev->nonce;
+		dev->attr.nonce = dev->nonce;
 #endif
 
-	if ((size_t)reply_len != sizeof(dev->attr) ||
-	    dev->attr.nonce != dev->nonce) {
-		fido_log_debug("%s: invalid nonce", __func__);
-		r = FIDO_ERR_RX;
-		goto fail;
+		if ((size_t)reply_len != sizeof(dev->attr)) {
+			fido_log_debug("%s: invalid reply_len %d", __func__,
+			    reply_len);
+			r = FIDO_ERR_RX;
+			goto fail;
+		}
+
+		if (dev->attr.nonce == dev->nonce)
+			break;
+
+		if (dev->transport.rx != NULL || *ms == 0 ||
+		    stale >= CTAP_INIT_MAX_STALE) {
+			fido_log_debug("%s: invalid nonce", __func__);
+			r = FIDO_ERR_RX;
+			goto fail;
+		}
+
+		fido_log_debug("%s: discarding stale init reply (%d/%d)",
+		    __func__, stale + 1, CTAP_INIT_MAX_STALE);
 	}
 
 	dev->flags = 0;
