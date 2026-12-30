@@ -322,6 +322,329 @@ reused_cbor_info(void)
 	wiredata_clear(&wiredata);
 }
 
+#define STALE_IO_MAX_FRAMES	96
+
+struct stale_io_ctx {
+	uint8_t	frames[STALE_IO_MAX_FRAMES][CTAP_MAX_REPORT_LEN];
+	size_t	num_frames;
+	size_t	read_idx;
+	int	match_frame_idx;
+	uint8_t	last_nonce[8];
+	int	reads;
+	int	writes;
+};
+
+static struct stale_io_ctx	 stale_io;
+static struct stale_io_ctx	*active_stale_io;
+static int			 stale_fake_handle;
+
+static void *
+stale_io_open(const char *path)
+{
+	(void)path;
+
+	return (&stale_fake_handle);
+}
+
+static void
+stale_io_close(void *handle)
+{
+	assert(handle == &stale_fake_handle);
+}
+
+static int
+stale_io_read(void *handle, unsigned char *ptr, size_t len, int ms)
+{
+	struct stale_io_ctx *ctx = active_stale_io;
+
+	(void)ms;
+	assert(handle == &stale_fake_handle);
+	assert(ctx != NULL);
+	assert(ptr != NULL);
+	assert(len == CTAP_MAX_REPORT_LEN);
+
+	if (ctx->read_idx >= ctx->num_frames ||
+	    ctx->read_idx >= STALE_IO_MAX_FRAMES)
+		return (-1);
+
+	memcpy(ptr, ctx->frames[ctx->read_idx], CTAP_MAX_REPORT_LEN);
+	if (ctx->match_frame_idx >= 0 &&
+	    ctx->read_idx == (size_t)ctx->match_frame_idx)
+		memcpy(ptr + CTAP_INIT_HEADER_LEN, ctx->last_nonce,
+		    sizeof(ctx->last_nonce));
+
+	ctx->read_idx++;
+	ctx->reads++;
+
+	return ((int)len);
+}
+
+static int
+stale_io_write(void *handle, const unsigned char *ptr, size_t len)
+{
+	struct stale_io_ctx *ctx = active_stale_io;
+
+	assert(handle == &stale_fake_handle);
+	assert(ctx != NULL);
+	assert(ptr != NULL);
+	assert(len == CTAP_MAX_REPORT_LEN + 1);
+
+	if (ptr[5] == (CTAP_FRAME_INIT | CTAP_CMD_INIT))
+		memcpy(ctx->last_nonce, ptr + 8, sizeof(ctx->last_nonce));
+
+	ctx->writes++;
+
+	return ((int)len);
+}
+
+static int
+stale_transport_tx(fido_dev_t *dev, uint8_t cmd, const unsigned char *buf,
+    size_t count)
+{
+	struct stale_io_ctx *ctx = active_stale_io;
+
+	assert(dev != NULL);
+	assert(ctx != NULL);
+	assert(cmd == CTAP_CMD_INIT);
+	assert(buf != NULL);
+	assert(count == sizeof(ctx->last_nonce));
+
+	memcpy(ctx->last_nonce, buf, sizeof(ctx->last_nonce));
+	ctx->writes++;
+
+	return (0);
+}
+
+static int
+stale_transport_rx(fido_dev_t *dev, uint8_t cmd, unsigned char *buf,
+    size_t count, int ms)
+{
+	struct stale_io_ctx *ctx = active_stale_io;
+	fido_ctap_info_t attr;
+	uint64_t nonce;
+
+	(void)ms;
+	assert(dev != NULL);
+	assert(ctx != NULL);
+	assert(cmd == CTAP_CMD_INIT);
+	assert(buf != NULL);
+	assert(count == sizeof(attr));
+
+	memcpy(&nonce, ctx->last_nonce, sizeof(nonce));
+	nonce ^= 0xff;
+	memset(&attr, 0, sizeof(attr));
+	attr.nonce = nonce;
+	attr.flags = FIDO_CAP_CBOR;
+	memcpy(buf, &attr, sizeof(attr));
+	ctx->reads++;
+
+	return ((int)sizeof(attr));
+}
+
+static void
+stale_io_init(void)
+{
+	memset(&stale_io, 0, sizeof(stale_io));
+	stale_io.match_frame_idx = -1;
+	active_stale_io = &stale_io;
+}
+
+static void
+stale_io_clear(void)
+{
+	active_stale_io = NULL;
+}
+
+static void
+stale_io_push_frames(struct stale_io_ctx *ctx, const uint8_t *data, size_t len)
+{
+	size_t nframes = (len + CTAP_MAX_REPORT_LEN - 1) / CTAP_MAX_REPORT_LEN;
+	size_t offset = 0;
+
+	assert(nframes <= STALE_IO_MAX_FRAMES);
+	assert(ctx->num_frames <= STALE_IO_MAX_FRAMES - nframes);
+	for (size_t i = 0; i < nframes; i++) {
+		size_t chunk = len - offset;
+		if (chunk > CTAP_MAX_REPORT_LEN)
+			chunk = CTAP_MAX_REPORT_LEN;
+		assert(ctx->num_frames < STALE_IO_MAX_FRAMES);
+		memcpy(ctx->frames[ctx->num_frames], data + offset, chunk);
+		ctx->num_frames++;
+		offset += chunk;
+	}
+}
+
+static void
+setup_stale_io(fido_dev_t *dev)
+{
+	fido_dev_io_t io;
+
+	memset(&io, 0, sizeof(io));
+	io.open = stale_io_open;
+	io.close = stale_io_close;
+	io.read = stale_io_read;
+	io.write = stale_io_write;
+
+	assert(fido_dev_set_io_functions(dev, &io) == FIDO_OK);
+}
+
+static void
+stale_init_nonce_ok(void)
+{
+	const uint8_t	 init_data[] = { WIREDATA_CTAP_INIT };
+	const uint8_t	 cbor_info_data[] = { WIREDATA_CTAP_CBOR_INFO };
+	uint8_t		 stale_frame[CTAP_MAX_REPORT_LEN];
+	fido_dev_t	*dev = NULL;
+
+	stale_io_init();
+	memcpy(stale_frame, init_data, sizeof(stale_frame));
+	stale_frame[CTAP_INIT_HEADER_LEN] ^= 0xff;
+	stale_io_push_frames(&stale_io, stale_frame, sizeof(stale_frame));
+	stale_frame[CTAP_INIT_HEADER_LEN] ^= 0x01;
+	stale_io_push_frames(&stale_io, stale_frame, sizeof(stale_frame));
+	stale_io.match_frame_idx = (int)stale_io.num_frames;
+	stale_io_push_frames(&stale_io, init_data, sizeof(init_data));
+	stale_io_push_frames(&stale_io, cbor_info_data, sizeof(cbor_info_data));
+
+	dev = fido_dev_new();
+	assert(dev != NULL);
+	setup_stale_io(dev);
+	assert(fido_dev_open(dev, "dummy") == FIDO_OK);
+	assert(fido_dev_is_fido2(dev) == true);
+	assert(stale_io.writes == 2);
+	assert(stale_io.reads >= 3);
+	assert(fido_dev_close(dev) == FIDO_OK);
+	fido_dev_free(&dev);
+	stale_io_clear();
+}
+
+static void
+stale_init_nonce_exact_cap(void)
+{
+	const uint8_t	 init_data[] = { WIREDATA_CTAP_INIT };
+	const uint8_t	 cbor_info_data[] = { WIREDATA_CTAP_CBOR_INFO };
+	uint8_t		 stale_frame[CTAP_MAX_REPORT_LEN];
+	fido_dev_t	*dev = NULL;
+
+	stale_io_init();
+	memcpy(stale_frame, init_data, sizeof(stale_frame));
+	stale_frame[CTAP_INIT_HEADER_LEN] ^= 0xff;
+	for (int i = 0; i < 32; i++)
+		stale_io_push_frames(&stale_io, stale_frame,
+		    sizeof(stale_frame));
+	stale_io.match_frame_idx = (int)stale_io.num_frames;
+	stale_io_push_frames(&stale_io, init_data, sizeof(init_data));
+	stale_io_push_frames(&stale_io, cbor_info_data, sizeof(cbor_info_data));
+
+	dev = fido_dev_new();
+	assert(dev != NULL);
+	setup_stale_io(dev);
+	assert(fido_dev_open(dev, "dummy") == FIDO_OK);
+	assert(fido_dev_is_fido2(dev) == true);
+	assert(stale_io.writes == 2);
+	assert(stale_io.reads >= 33);
+	assert(fido_dev_close(dev) == FIDO_OK);
+	fido_dev_free(&dev);
+	stale_io_clear();
+}
+
+static void
+stale_init_nonce_cap(void)
+{
+	const uint8_t	 init_data[] = { WIREDATA_CTAP_INIT };
+	uint8_t		 stale_frame[CTAP_MAX_REPORT_LEN];
+	fido_dev_t	*dev = NULL;
+
+	stale_io_init();
+	memcpy(stale_frame, init_data, sizeof(stale_frame));
+	stale_frame[CTAP_INIT_HEADER_LEN] ^= 0xff;
+	for (int i = 0; i < 40; i++)
+		stale_io_push_frames(&stale_io, stale_frame,
+		    sizeof(stale_frame));
+
+	dev = fido_dev_new();
+	assert(dev != NULL);
+	setup_stale_io(dev);
+	assert(fido_dev_open(dev, "dummy") == FIDO_ERR_RX);
+	assert(stale_io.reads == 33);
+	assert(stale_io.writes == 1);
+	assert(fido_dev_close(dev) == FIDO_ERR_INVALID_ARGUMENT);
+	fido_dev_free(&dev);
+	stale_io_clear();
+}
+
+static void
+stale_init_nonce_short(void)
+{
+	const uint8_t	 init_data[] = { WIREDATA_CTAP_INIT };
+	uint8_t		 short_frame[CTAP_MAX_REPORT_LEN];
+	fido_dev_t	*dev = NULL;
+
+	stale_io_init();
+	memcpy(short_frame, init_data, sizeof(short_frame));
+	short_frame[6] = 8; /* payload_len = 8 != sizeof(dev->attr) */
+	stale_io.match_frame_idx = 0;
+	stale_io_push_frames(&stale_io, short_frame, sizeof(short_frame));
+
+	dev = fido_dev_new();
+	assert(dev != NULL);
+	setup_stale_io(dev);
+	assert(fido_dev_open(dev, "dummy") == FIDO_ERR_RX);
+	assert(stale_io.reads == 1);
+	assert(fido_dev_close(dev) == FIDO_ERR_INVALID_ARGUMENT);
+	fido_dev_free(&dev);
+	stale_io_clear();
+}
+
+static void
+stale_init_nonce_zero_timeout(void)
+{
+	const uint8_t	 init_data[] = { WIREDATA_CTAP_INIT };
+	uint8_t		 stale_frame[CTAP_MAX_REPORT_LEN];
+	fido_dev_t	*dev = NULL;
+
+	stale_io_init();
+	memcpy(stale_frame, init_data, sizeof(stale_frame));
+	stale_frame[CTAP_INIT_HEADER_LEN] ^= 0xff;
+	stale_io_push_frames(&stale_io, stale_frame, sizeof(stale_frame));
+	stale_io_push_frames(&stale_io, stale_frame, sizeof(stale_frame));
+	stale_io.match_frame_idx = (int)stale_io.num_frames;
+	stale_io_push_frames(&stale_io, init_data, sizeof(init_data));
+
+	dev = fido_dev_new();
+	assert(dev != NULL);
+	setup_stale_io(dev);
+	assert(fido_dev_set_timeout(dev, 0) == FIDO_OK);
+	assert(fido_dev_open(dev, "dummy") == FIDO_ERR_RX);
+	assert(stale_io.reads == 1);
+	assert(fido_dev_close(dev) == FIDO_ERR_INVALID_ARGUMENT);
+	fido_dev_free(&dev);
+	stale_io_clear();
+}
+
+static void
+stale_init_nonce_custom_transport(void)
+{
+	fido_dev_transport_t	 t;
+	fido_dev_t		*dev = NULL;
+
+	stale_io_init();
+	memset(&t, 0, sizeof(t));
+	t.rx = stale_transport_rx;
+	t.tx = stale_transport_tx;
+
+	dev = fido_dev_new();
+	assert(dev != NULL);
+	setup_stale_io(dev);
+	assert(fido_dev_set_transport_functions(dev, &t) == FIDO_OK);
+	assert(fido_dev_open(dev, "dummy") == FIDO_ERR_RX);
+	assert(stale_io.writes == 1);
+	assert(stale_io.reads == 1);
+	assert(fido_dev_close(dev) == FIDO_ERR_INVALID_ARGUMENT);
+	fido_dev_free(&dev);
+	stale_io_clear();
+}
+
 int
 main(void)
 {
@@ -338,6 +661,12 @@ main(void)
 	timeout_misc();
 	empty_cbor_info();
 	reused_cbor_info();
+	stale_init_nonce_ok();
+	stale_init_nonce_exact_cap();
+	stale_init_nonce_cap();
+	stale_init_nonce_short();
+	stale_init_nonce_zero_timeout();
+	stale_init_nonce_custom_transport();
 
 	exit(0);
 }
