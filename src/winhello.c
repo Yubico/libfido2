@@ -8,6 +8,7 @@
 #include <sys/types.h>
 
 #include <stdlib.h>
+#include <string.h>
 #include <windows.h>
 
 #include "fido.h"
@@ -33,6 +34,7 @@
 #define PRODID		0x0001
 
 struct winhello_assert {
+	LPCWSTR						 hint;
 	WEBAUTHN_CLIENT_DATA				 cd;
 	WEBAUTHN_AUTHENTICATOR_GET_ASSERTION_OPTIONS	 opt;
 	WEBAUTHN_ASSERTION				*assert;
@@ -658,6 +660,34 @@ unpack_cred_hmac_secret(fido_cred_t *cred,
 	return unpack_hmac_secret(&cred->hmac_secret, att->pHmacSecret);
 }
 
+/* A hint affects the Windows chooser only, not authenticator policy. */
+static void
+pack_assert_hint(struct winhello_assert *ctx)
+{
+	WEBAUTHN_AUTHENTICATOR_GET_ASSERTION_OPTIONS *opt = &ctx->opt;
+	const char *hint = getenv("FIDO_WINHELLO_HINT");
+
+	if (hint == NULL || *hint == '\0' || webauthn_get_api_version == NULL ||
+	    webauthn_get_api_version() < WEBAUTHN_API_VERSION_8)
+		return;
+
+	if (strcmp(hint, "security-key") == 0)
+		ctx->hint = WEBAUTHN_CREDENTIAL_HINT_SECURITY_KEY;
+	else if (strcmp(hint, "client-device") == 0)
+		ctx->hint = WEBAUTHN_CREDENTIAL_HINT_CLIENT_DEVICE;
+	else if (strcmp(hint, "hybrid") == 0)
+		ctx->hint = WEBAUTHN_CREDENTIAL_HINT_HYBRID;
+	else
+		return;
+
+	if (opt->dwVersion <
+	    WEBAUTHN_AUTHENTICATOR_GET_ASSERTION_OPTIONS_VERSION_8)
+		opt->dwVersion =
+		    WEBAUTHN_AUTHENTICATOR_GET_ASSERTION_OPTIONS_VERSION_8;
+	opt->cCredentialHints = 1;
+	opt->ppwszCredentialHints = &ctx->hint;
+}
+
 static int
 translate_fido_assert(struct winhello_assert *ctx, const fido_assert_t *assert,
     const char *pin, int ms)
@@ -698,6 +728,7 @@ translate_fido_assert(struct winhello_assert *ctx, const fido_assert_t *assert,
 		fido_log_debug("%s: set_assert_uv", __func__);
 		return FIDO_ERR_INTERNAL;
 	}
+	pack_assert_hint(ctx);
 
 	return FIDO_OK;
 }
