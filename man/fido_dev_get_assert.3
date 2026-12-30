@@ -94,6 +94,23 @@ are defined in
 On success,
 .Dv FIDO_OK
 is returned.
+.Sh ENVIRONMENT
+.Bl -tag -width FIDO_WINHELLO_HINT
+.It Ev FIDO_WINHELLO_HINT
+The Windows Hello backend reads this variable for each assertion.
+On WebAuthn API version 8 or later, it passes one of the following
+case-sensitive hints to Windows.
+The accepted values are
+.Cm security-key ,
+.Cm client-device ,
+or
+.Cm hybrid .
+Windows may ignore this preference.
+It does not restrict transports or change user verification requirements.
+An unset, empty, or unrecognized value leaves the default behavior unchanged.
+The setting applies to all Windows Hello assertions in the process.
+It does not affect credential creation.
+.El
 .Sh SEE ALSO
 .Xr fido_assert_new 3 ,
 .Xr fido_assert_set_authdata 3
