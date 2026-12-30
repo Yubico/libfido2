@@ -56,8 +56,8 @@ fido_blob_append(fido_blob_t *b, const u_char *ptr, size_t len)
 		fido_log_debug("%s: overflow", __func__);
 		return -1;
 	}
-	if ((tmp = realloc(b->ptr, b->len + len)) == NULL) {
-		fido_log_debug("%s: realloc", __func__);
+	if ((tmp = recallocarray(b->ptr, b->len, b->len + len, 1)) == NULL) {
+		fido_log_debug("%s: recallocarray", __func__);
 		return -1;
 	}
 	b->ptr = tmp;
