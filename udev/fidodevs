@@ -15,6 +15,7 @@ vendor FEITIAN		0x096e	Feitian Technologies Co., Ltd.
 vendor YUBICO		0x1050	Yubico AB
 vendor SILICON		0x10c4	Silicon Laboratories, Inc.
 vendor PIDCODES		0x1209	pid.codes
+vendor SWISSBIT		0x1370	Swissbit
 vendor GOOGLE		0x18d1	Google Inc.
 vendor VASCO		0x1a44	VASCO Data Security NV
 vendor OPENMOKO		0x1d50	OpenMoko, Inc.
@@ -76,6 +77,8 @@ product PIDCODES	0x50b0	SoloKeys SoloBoot
 product PIDCODES	0x53c1	SatoshiLabs TREZOR
 product PIDCODES	0xbeee	SoloKeys v2
 product PIDCODES	0xf1d2	RS-Key
+
+product SWISSBIT	0x0911	iShield Key
 
 product GOOGLE		0x5026	Google Titan U2F
 
