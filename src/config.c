@@ -16,28 +16,36 @@
 static int
 config_prepare_hmac(uint8_t subcmd, const cbor_item_t *item, fido_blob_t *hmac)
 {
-	uint8_t prefix[32 + 2 * sizeof(uint8_t)], cbor[128];
-	size_t cbor_len = 0;
+	uint8_t prefix[32 + 2 * sizeof(uint8_t)];
+	unsigned char *cbor = NULL;
+	size_t cbor_len = 0, cbor_alloc_len = 0;
+	int ok = -1;
 
 	memset(prefix, 0xff, sizeof(prefix));
 	prefix[sizeof(prefix) - 2] = CTAP_CBOR_CONFIG;
 	prefix[sizeof(prefix) - 1] = subcmd;
 
-	if (item != NULL) {
-		if ((cbor_len = cbor_serialize(item, cbor, sizeof(cbor))) == 0) {
-			fido_log_debug("%s: cbor_serialize", __func__);
-			return -1;
-		}
+	if (item == NULL)
+		return fido_blob_set(hmac, prefix, sizeof(prefix));
+
+	if ((cbor_len = cbor_serialize_alloc(item, &cbor,
+	    &cbor_alloc_len)) == 0 || cbor_len > SIZE_MAX - sizeof(prefix)) {
+		fido_log_debug("%s: cbor_serialize_alloc", __func__);
+		goto fail;
 	}
 	if ((hmac->ptr = malloc(cbor_len + sizeof(prefix))) == NULL) {
 		fido_log_debug("%s: malloc", __func__);
-		return -1;
+		goto fail;
 	}
 	memcpy(hmac->ptr, prefix, sizeof(prefix));
 	memcpy(hmac->ptr + sizeof(prefix), cbor, cbor_len);
 	hmac->len = cbor_len + sizeof(prefix);
 
-	return 0;
+	ok = 0;
+fail:
+	free(cbor);
+
+	return ok;
 }
 
 static int
