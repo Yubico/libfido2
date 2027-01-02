@@ -43,6 +43,7 @@ else()
 endif()
 
 add_regress_test(regress_assert SOURCES assert.c LIBS ${_FIDO2_LIBRARY})
+add_regress_test(regress_config SOURCES config.c mock.c LIBS ${_FIDO2_LIBRARY})
 add_regress_test(regress_cred SOURCES cred.c mock.c LIBS ${_FIDO2_LIBRARY})
 add_regress_test(regress_dev SOURCES dev.c mock.c LIBS ${_FIDO2_LIBRARY})
 add_regress_test(regress_eddsa SOURCES eddsa.c LIBS ${_FIDO2_LIBRARY})
@@ -56,6 +57,7 @@ endif()
 
 if(MINGW)
 	# needed for nanosleep() in mingw
+	target_link_libraries(regress_config winpthread)
 	target_link_libraries(regress_dev winpthread)
 	target_link_libraries(regress_cred winpthread)
 	target_link_libraries(regress_largeblob winpthread)
